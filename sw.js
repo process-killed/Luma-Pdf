@@ -1,6 +1,6 @@
 /* Luma PDF service worker — offline application shell.
    Documents you save are stored by the page in IndexedDB, not here. */
-const VERSION = 'luma-pdf-v1.7.0';
+const VERSION = 'luma-pdf-v1.8.0';
 const SHELL_CACHE = VERSION + '-shell';
 const RUNTIME_CACHE = VERSION + '-runtime';
 
@@ -12,10 +12,13 @@ const RUNTIME_CACHE = VERSION + '-runtime';
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
+// Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 const CORE = [
   './about.html',
+  './contact.html',
   './css/animations.css',
   './css/annotations.css',
+  './css/contact.css',
   './css/editor.css',
   './css/embed.css',
   './css/guidedpath.css',
@@ -80,6 +83,7 @@ const EXTRA = [
   './js/guidedpath/storage.js',
   './js/guidedpath/studio.js',
   './js/pages/about.js',
+  './js/pages/contact.js',
   './js/pages/docs.js',
   './js/pages/editor.js',
   './js/pages/embed-generator.js',
@@ -113,6 +117,7 @@ const EXTRA = [
   './js/tools/split.js',
   './js/tools/watermark.js',
   './js/ui/icons.js',
+  './js/ui/join.js',
   './js/ui/ui.js',
   './js/utils/accessibility.js',
   './js/utils/browser.js',

@@ -13,17 +13,45 @@ import { toast } from './ui/ui.js';
 export const device = detectDevice();
 
 /** Boot the shared shell and services for any page. */
+/**
+ * Nothing in this app should ever fail silently: an unexpected error becomes a readable
+ * message instead of a dead button.
+ */
+let guardInstalled = false;
+function installErrorGuard() {
+  if (guardInstalled) return;
+  guardInstalled = true;
+  window.addEventListener('error', (event) => {
+    if (event?.defaultPrevented) return;
+    const message = event?.error?.message || event?.message || 'Something went wrong.';
+    if (/ResizeObserver loop/i.test(message)) return;   // harmless, noisy
+    console.error('[luma] uncaught', event?.error || message);
+    try { toast('Something went wrong. Your file is safe — try again, or reload the page.', { type: 'error', duration: 6000 }); } catch { /* no toast host */ }
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event?.reason;
+    const message = reason?.message || String(reason || '');
+    if (/AbortError|RenderingCancelledException|The play\(\) request was interrupted/i.test(message)) return;
+    console.error('[luma] unhandled rejection', reason);
+    try { toast('That action could not be completed. Nothing was uploaded or lost.', { type: 'error', duration: 6000 }); } catch { /* ignore */ }
+  });
+}
+
 export async function boot({ active = '', minimal = false, serviceWorker = true } = {}) {
+  installErrorGuard();
+  // Theme and shell first (the theme is already applied by the inline head script), so
+  // the header paints without waiting on IndexedDB.
+  if (active !== 'viewer') mountShell({ active, minimal });
   await initSettings();
   const chosen = store.get('performanceProfile');
   const profileName = chosen && chosen !== 'auto' ? chosen : recommendProfile(device);
   document.documentElement.dataset.detectedProfile = profileName;
   document.documentElement.dataset.performance = profileName;
   initTheme();
-  // The viewer ships its own chrome; mounting the marketing header would cost layout
-  // work on the critical path for nothing.
-  if (active !== 'viewer') mountShell({ active, minimal });
   initInstall();
+  if (!minimal && !['viewer', 'editor', 'embed'].includes(active)) {
+    import('./ui/join.js').then((m) => m.scheduleJoinNudge()).catch(() => {});
+  }
   // Registration and the offline warm-up compete for CPU with the first page, so they
   // wait until the browser is idle.
   if (serviceWorker) {

@@ -1,5 +1,50 @@
 # Changelog
 
+## v1.8.0 — contact page, community links, and a stability pass
+
+### Added
+
+* **Contact page** (`contact.html`) — GitHub and Telegram in one place, plus what a useful bug
+  report looks like. Linked from the main navigation and the footer.
+  * Telegram: `t.me/Process_killed`
+  * GitHub: `github.com/process-killed`
+* **A gentle "stay in touch" card** — bottom-left, never modal, never blocking:
+  * appears at most **once every 14 days**, and only after you have used the app (45 s on a
+    first visit, 8 s on a return visit);
+  * **Not now** snoozes it for two weeks, **Don't show this again** removes it permanently;
+  * `Escape` dismisses it; it never appears in the viewer, editor or embeds;
+  * every link opens in a new tab with `rel="noopener noreferrer"`.
+* **Footer community column** with the same two links, so they are always one click away
+  without interrupting anything.
+
+### Stability
+
+| Fix | Detail |
+| --- | --- |
+| Local file opens could silently do nothing | The new stale-open guard used `++S.openToken`, which is `NaN` on first use — and `NaN !== NaN`, so **every** open was treated as stale. Initialised properly; two quick file picks now load the second file cleanly |
+| A failed page render stayed blank forever | One quiet retry after 320 ms before the page is marked as failed |
+| Unexpected errors were silent | A global handler turns uncaught errors and unhandled rejections into a readable message instead of a dead button (noise such as `ResizeObserver loop` and aborted renders is filtered out) |
+| A full disk lost annotations silently | Quota failures now say so and suggest exporting |
+| Stale document loads could overwrite a newer one | Each open is tagged; only the newest is allowed to finish |
+
+### Also fixed
+
+* Homepage still said “Thirty-nine PDF utilities” — now “Sixty-five tools, zero uploads”.
+
+### Verified
+
+* Contact links exact on desktop, tablet and phone (`t.me/Process_killed`, `github.com/process-killed`).
+* Nudge: appears once, non-modal (`role="complementary"`, no `aria-modal`), snoozes 14 days,
+  “Don't show again” is permanent, `Escape` closes it, and it never renders on
+  `viewer.html`, `editor.html` or `embed.html`.
+* Damaged PDF → “This document could not be opened — This file is not a valid PDF, or it is damaged.”
+* Two rapid file picks → the second document opens.
+* Simulated runtime error → “Something went wrong. Your file is safe.”
+* All 10 pages clean at 1440×900, 1024×768 and 390×844; no console errors, no overflow, no
+  missing files. Existing features (65 tools, forms, editor, embed, annotations, audio,
+  GuidedPath) all still pass.
+
+
 ## v1.7.0 — GuidedPath: turn a PDF into a guided journey
 
 A new first-class feature: record a walkthrough of a document — pages, zooms, spotlights,

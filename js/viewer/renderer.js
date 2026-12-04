@@ -193,8 +193,20 @@ export class PageView {
         this.redrawSearch();
       } catch (err) {
         if (err?.name !== 'RenderingCancelledException') {
+          if (!this._retried) {
+            // One quiet retry: most failures are a page that was still parsing.
+            this._retried = true;
+            this.rendering = null;
+            setTimeout(() => {
+              this._retried = false;
+              if (!this.rendered && this.wrap) {
+                this.render(doc, { scale, profile, dpr, quality }).catch(() => {});
+              }
+            }, 320);
+            return;
+          }
           console.warn('Page render failed', this.num, err?.message);
-          this.wrap.classList.add('render-error');
+          this.wrap?.classList.add('render-error');
         }
       } finally {
         this.rendering = null;

@@ -1069,7 +1069,11 @@ function flushAnnotations() {
   const pending = S._pendingAnnots;
   S._pendingAnnots = null;
   if (!pending || !pending.key) return;
-  saveAnnotations(pending.key, pending.items).catch(() => {});
+  saveAnnotations(pending.key, pending.items).catch((err) => {
+    if (/quota/i.test(err?.name || '') || /quota/i.test(err?.message || '')) {
+      toast('Local storage is full, so this annotation could not be saved. Export the file, then free some space.', { type: 'error', duration: 7000 });
+    }
+  });
 }
 
 function closeMenus() {
@@ -1503,6 +1507,8 @@ function wireGlobalDrop() {
 }
 
 async function openLocalFileInViewer(file) {
+  // `++undefined` is NaN, and NaN !== NaN would make every open look stale.
+  const token = (S.openToken = (S.openToken || 0) + 1);
   try {
     showLoading(file.name);
     S.docName = file.name;
@@ -1510,8 +1516,10 @@ async function openLocalFileInViewer(file) {
     S.docKey = 'file:' + file.name + ':' + file.size + ':' + (file.lastModified || 0);
     S.source = { kind: 'file' };
     const doc = await openFromFile(file);
+    if (token !== S.openToken) return;   // a newer file won
     await onDocumentReady(doc, { name: file.name, size: file.size });
   } catch (err) {
+    if (token !== S.openToken) return;
     showError(enrichError(err), { retry: () => openLocalFileInViewer(file) });
   }
 }

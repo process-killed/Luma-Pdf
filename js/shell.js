@@ -1,5 +1,5 @@
 // Shared chrome: brand mark, header, footer, build stamp.
-import { APP, ASSET_V } from './config.js';
+import { APP, ASSET_V, SOCIAL } from './config.js';
 import { store } from './state.js';
 import { applyAppearance, toggleTheme, resolveTheme } from './theme.js';
 import { icon } from './ui/icons.js';
@@ -12,7 +12,8 @@ export const NAV = [
   { href: 'editor.html', label: 'Editor', key: 'editor' },
   { href: 'embed-generator.html', label: 'Embed', key: 'embed' },
   { href: 'docs.html', label: 'Developers', key: 'docs' },
-  { href: 'library.html', label: 'Library', key: 'library' }
+  { href: 'library.html', label: 'Library', key: 'library' },
+  { href: 'contact.html', label: 'Contact', key: 'contact' }
 ];
 
 export function brandMark(extraClass = '') {
@@ -135,15 +136,21 @@ export function mountFooter() {
         <a href="docs.html#security">Security</a>
       </div>
       <div class="footer-col">
-        <h4>Resources</h4>
+        <h4>Community</h4>
+        <a href="${SOCIAL.telegram.url}" target="_blank" rel="noopener noreferrer">Telegram ${SOCIAL.telegram.handle}</a>
+        <a href="${SOCIAL.github.url}" target="_blank" rel="noopener noreferrer">GitHub ${SOCIAL.github.handle}</a>
+        <a href="contact.html">Contact &amp; feedback</a>
         <a href="docs.html#cors">CORS &amp; remote PDFs</a>
         <a href="docs.html#performance">Performance</a>
-        <a href="docs.html#testing">Testing</a>
         <a href="about.html">About &amp; privacy</a>
       </div>
     </div>
     <div class="footer-bottom">
       <span>© ${new Date().getFullYear()} Luma PDF · Runs locally in your browser</span>
+      <span class="footer-social">
+        <a href="${SOCIAL.telegram.url}" target="_blank" rel="noopener noreferrer" aria-label="Telegram">Telegram</a>
+        <a href="${SOCIAL.github.url}" target="_blank" rel="noopener noreferrer" aria-label="GitHub">GitHub</a>
+      </span>
       <span class="build-stamp" data-build-stamp>v${APP.version} · build ${APP.build}</span>
     </div>
   </div>`;

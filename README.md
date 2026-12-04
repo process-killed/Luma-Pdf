@@ -2,9 +2,15 @@
 
 A universal PDF workspace that runs entirely in the browser: read, search, annotate, edit, convert, and embed PDFs without uploading anything.
 
-**v1.7.0** · static files · no build step · no backend · no account
+**v1.8.0** · static files · no build step · no backend · no account
 
 ---
+
+## Contact
+
+* Telegram — [t.me/Process_killed](https://t.me/Process_killed)
+* GitHub — [github.com/process-killed](https://github.com/process-killed)
+* Or open `contact.html` for the bug-report checklist.
 
 ## GuidedPath
 

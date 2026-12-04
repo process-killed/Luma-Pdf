@@ -8,13 +8,13 @@ export const APP = {
   tagline: 'A universal PDF workspace that runs entirely in your browser.',
   origin: (typeof location !== 'undefined' ? location.origin + location.pathname.replace(/\/[^/]*$/, '/') : 'https://lumapdf.example/'),
   repo: 'https://github.com/',
-  version: '1.7.0',
-  build: '2026-11-28 12:20 IST',
-  buildId: 'b2026-11-28-1'
+  version: '1.8.0',
+  build: '2026-12-04 19:45 IST',
+  buildId: 'b2026-12-04-1'
 };
 
 /** Asset version query — bump together with APP.version on every real change. */
-export const ASSET_V = '1.7.0';
+export const ASSET_V = '1.8.0';
 
 export const PATHS = {
   pdfjs: 'vendor/pdfjs/pdf.min.js',
@@ -37,6 +37,14 @@ export const STORAGE = {
     tourAssets: 'tourAssets'  // narration audio + thumbnails, one record per asset
   },
   maxSavedDocuments: 60
+};
+
+/** Project links. Kept in one place so the footer, contact page and nudge agree. */
+export const SOCIAL = {
+  github: { url: 'https://github.com/process-killed', label: 'GitHub', handle: 'process-killed' },
+  telegram: { url: 'https://t.me/Process_killed', label: 'Telegram', handle: '@Process_killed' },
+  contactPage: 'contact.html',
+  nudge: { delayMs: 45000, cooldownDays: 14 }
 };
 
 export const GUIDEDPATH = {
