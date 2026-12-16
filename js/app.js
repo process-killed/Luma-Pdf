@@ -50,7 +50,11 @@ export async function boot({ active = '', minimal = false, serviceWorker = true 
   initTheme();
   initInstall();
   if (!minimal && !['viewer', 'editor', 'embed'].includes(active)) {
-    import('./ui/join.js').then((m) => m.scheduleJoinNudge()).catch(() => {});
+    import('./ui/join.js').then((m) => {
+      // First visit: one welcome gate. Afterwards: the quiet card, at most every two weeks.
+      const gate = m.mountJoinGate({ onDone: () => setTimeout(() => m.scheduleJoinNudge(), 4000) });
+      if (!gate) m.scheduleJoinNudge();
+    }).catch(() => {});
   }
   // Registration and the offline warm-up compete for CPU with the first page, so they
   // wait until the browser is idle.

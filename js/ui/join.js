@@ -20,9 +20,78 @@ function writeState(patch) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...readState(), ...patch })); } catch { /* private mode */ }
 }
 
+/**
+ * The one-time welcome gate.
+ *
+ * Shown once per browser, before the reader settles in: Telegram is the primary action,
+ * GitHub secondary, and "Continue to Luma PDF" is always available and always obvious.
+ * Never shown inside the viewer, editor or embeds.
+ */
+export function mountJoinGate({ onDone } = {}) {
+  if (document.querySelector('.join-gate')) return null;
+  const state = readState();
+  if (state.gateSeen) return null;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'join-gate';
+  wrap.innerHTML = `
+    <div class="join-gate-card" role="dialog" aria-modal="true" aria-labelledby="join-gate-title">
+      <div class="join-gate-mark">${icon('star')}</div>
+      <h2 id="join-gate-title">One thing before you start</h2>
+      <p>Luma PDF is free, has no account and never sees your files. The Telegram channel is where updates,
+        fixes and new tools land first — joining takes one tap and helps the project keep going.</p>
+      <div class="join-gate-actions">
+        <a class="btn btn-primary btn-lg" href="${SOCIAL.telegram.url}" target="_blank" rel="noopener noreferrer">
+          ${icon('link', 'icon-sm')} Join the Telegram channel
+        </a>
+        <a class="btn btn-outline" href="${SOCIAL.github.url}" target="_blank" rel="noopener noreferrer">
+          ${icon('code', 'icon-sm')} Follow on GitHub
+        </a>
+      </div>
+      <div class="join-gate-foot">
+        <button class="join-gate-continue" data-act="continue">Continue to Luma PDF →</button>
+        <span class="join-gate-note">No newsletters. Leave the channel whenever you like.</span>
+      </div>
+    </div>`;
+
+  document.body.append(wrap);
+  document.body.classList.add('join-gate-open');
+  requestAnimationFrame(() => wrap.dataset.ready = 'true');
+
+  const primary = wrap.querySelector('.btn-primary');
+  const cont = wrap.querySelector('[data-act="continue"]');
+  setTimeout(() => cont.focus(), 60);
+
+  const close = (viaLink = false) => {
+    writeState({ gateSeen: true, gateSeenAt: Date.now(), ...(viaLink ? { joinedVia: 'gate' } : {}) });
+    wrap.dataset.ready = 'false';
+    document.body.classList.remove('join-gate-open');
+    setTimeout(() => wrap.remove(), 260);
+    document.removeEventListener('keydown', onKey);
+    onDone?.();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    // keep focus inside the dialog
+    const focusable = wrap.querySelectorAll('a, button');
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey);
+  primary.addEventListener('click', () => close(true));
+  cont.addEventListener('click', () => close(false));
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+
+  return wrap;
+}
+
 export function shouldOfferNudge(now = Date.now()) {
   const state = readState();
   if (state.never) return false;
+  if (!state.gateSeen) return false;   // the gate comes first, never both
   if (state.snoozedUntil && now < state.snoozedUntil) return false;
   if (state.lastShown && now - state.lastShown < SOCIAL.nudge.cooldownDays * DAY) return false;
   return true;

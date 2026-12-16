@@ -27,18 +27,18 @@
 </script>
 
 <!-- Critical modules start downloading while the first script is still parsing. -->
-<link rel="modulepreload" href="js/app.js?v=1.8.0">
-<link rel="modulepreload" href="js/config.js?v=1.8.0">
-<link rel="modulepreload" href="js/state.js?v=1.8.0">
-<link rel="modulepreload" href="js/theme.js?v=1.8.0">
-<link rel="modulepreload" href="js/viewer/pdf-engine.js?v=1.8.0">
-<link rel="modulepreload" href="js/viewer/viewer.js?v=1.8.0">
-<link rel="modulepreload" href="js/viewer/renderer.js?v=1.8.0">
-<link rel="modulepreload" href="js/viewer/toolbar.js?v=1.8.0">
-<link rel="modulepreload" href="js/ui/ui.js?v=1.8.0">
-<link rel="modulepreload" href="js/ui/icons.js?v=1.8.0">
-<link rel="modulepreload" href="js/utils/dom.js?v=1.8.0">
-<link rel="modulepreload" href="js/utils/pdflib.js?v=1.8.0">
+<link rel="modulepreload" href="js/app.js?v=1.9.0">
+<link rel="modulepreload" href="js/config.js?v=1.9.0">
+<link rel="modulepreload" href="js/state.js?v=1.9.0">
+<link rel="modulepreload" href="js/theme.js?v=1.9.0">
+<link rel="modulepreload" href="js/viewer/pdf-engine.js?v=1.9.0">
+<link rel="modulepreload" href="js/viewer/viewer.js?v=1.9.0">
+<link rel="modulepreload" href="js/viewer/renderer.js?v=1.9.0">
+<link rel="modulepreload" href="js/viewer/toolbar.js?v=1.9.0">
+<link rel="modulepreload" href="js/ui/ui.js?v=1.9.0">
+<link rel="modulepreload" href="js/ui/icons.js?v=1.9.0">
+<link rel="modulepreload" href="js/utils/dom.js?v=1.9.0">
+<link rel="modulepreload" href="js/utils/pdflib.js?v=1.9.0">
 
 <script>
   try {
@@ -542,6 +542,46 @@ dialog.modal[open]::backdrop { animation: luma-fade-in var(--dur-3) var(--ease-o
   .join-nudge { transition: none; transform: none; }
 }
 
+/* One-time welcome gate (js/ui/join.js) */
+.join-gate {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, #08080b 62%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity var(--dur-3, .24s) var(--ease-out, ease);
+}
+.join-gate[data-ready="true"] { opacity: 1; }
+body.join-gate-open { overflow: hidden; }
+.join-gate-card {
+  width: min(520px, 100%); padding: 28px; text-align: center;
+  background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--surface-border); border-radius: 20px;
+  box-shadow: 0 24px 70px rgba(6, 6, 14, .45);
+  transform: translateY(8px) scale(.99); transition: transform var(--dur-3, .24s) var(--ease-out, ease);
+}
+.join-gate[data-ready="true"] .join-gate-card { transform: none; }
+.join-gate-mark {
+  display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--brand-500, #6d4aff) 15%, transparent); color: var(--brand-600, #5a37e0);
+}
+.join-gate-card h2 { margin: 0 0 10px; font-size: clamp(19px, 3.4vw, 23px); letter-spacing: -.01em; }
+.join-gate-card p { margin: 0 auto 20px; max-width: 42ch; color: var(--text-muted); font-size: 14px; line-height: 1.65; }
+.join-gate-actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.join-gate-actions .btn { justify-content: center; }
+.join-gate-foot { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.join-gate-continue {
+  border: none; background: none; font: inherit; font-size: 13.5px; font-weight: 550;
+  color: var(--text-muted); text-decoration: underline; cursor: pointer; padding: 6px 8px; border-radius: 8px;
+}
+.join-gate-continue:hover { color: var(--text); }
+.join-gate-continue:focus-visible { outline: 2px solid var(--brand-500, #6d4aff); outline-offset: 2px; }
+.join-gate-note { font-size: 11.5px; color: var(--text-muted); opacity: .8; }
+@media (max-width: 480px) {
+  .join-gate-card { padding: 22px 18px; border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .join-gate, .join-gate-card { transition: none; }
+}
+
 /* css/layout.css */
 /* App shell */
 .app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
@@ -678,7 +718,7 @@ body.viewer-page { overflow: hidden; }
 
 /* Page */
 .page-wrap { position: relative; flex: none; background: #fff; box-shadow: var(--page-shadow); border-radius: 2px; }
-.page-wrap.is-loading::after {
+.page-wrap.is-loading:not(.rendered)::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: linear-gradient(100deg, #f4f4f7 20%, #fafafc 40%, #f4f4f7 60%);
   background-size: 200% 100%; animation: luma-shimmer 1.2s linear infinite;
@@ -845,12 +885,12 @@ body.viewer-page { overflow: hidden; }
 .page-wrap.rendered::after { content: none; }
 @keyframes page-skeleton { 0% { background-position: 0 0, 120% 0; } 100% { background-position: 0 0, -120% 0; } }
 :root[data-theme="dark"] .page-wrap.is-empty::after,
-:root[data-theme="dark"] .page-wrap.is-loading::after {
+:root[data-theme="dark"] .page-wrap.is-loading:not(.rendered)::after {
   background: linear-gradient(90deg, #1c1c24 0%, #262630 50%, #1c1c24 100%);
   background-size: 240% 100%;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-wrap.is-empty::after, .page-wrap.is-loading::after { animation: none; }
+  .page-wrap.is-empty::after, .page-wrap.is-loading:not(.rendered)::after { animation: none; }
 }
 
 /* Distraction-free mode: an exit that works without a mouse. */
@@ -1795,6 +1835,6 @@ body.gp-playing .viewer-app { padding: 0; }
 <div class="toast-host" aria-live="polite"></div>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>
-<script type="module" src="js/pages/viewer.js?v=1.8.0"></script>
+<script type="module" src="js/pages/viewer.js?v=1.9.0"></script>
 </body>
 </html>

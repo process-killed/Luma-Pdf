@@ -1,5 +1,47 @@
 # Changelog
 
+## v1.9.0 — blank pages fixed, a stronger PWA, and a Telegram welcome
+
+### Fixed: pages turning blank
+
+The most serious bug since v1.5. The page shimmer overlay (`.page-wrap.is-loading::after`) is a
+pseudo-element, so it paints **on top of the canvas**. Since the viewer started mounting pages
+with `is-loading`, and a successful render never removed that class, every page that had been
+mounted kept a pale gradient sheet over its content — it looked exactly like a blank page. It
+appeared "sometimes" because it only showed once the overlay was in place: scrolling one page
+(the neighbour mounts fresh) or zooming (every visible page re-mounts) made it obvious.
+
+* A finished render now removes both `is-loading` and `is-empty`.
+* The shimmer is scoped with `:not(.rendered)`, so it can never cover a page that has pixels.
+* Releasing a page from the cache puts it back into the skeleton state instead of leaving a
+  white rectangle.
+
+Verified with `elementFromPoint` on the visible pages after a scroll, after a zoom to 160 %
+and after zooming back: every page reports `page-wrap rendered`, no shimmer, and the annotation
+layer (not an overlay) is what sits on top.
+
+### Added: a one-time Telegram welcome
+
+* Shown **once per browser**, on content pages only — never in the viewer, editor or embeds.
+* **Join the Telegram channel** is the primary button (`t.me/Process_killed`), **Follow on GitHub**
+  secondary (`github.com/process-killed`), and **Continue to Luma PDF →** is always visible and
+  focused first, so nobody is trapped. `Escape` continues.
+* The choice is remembered forever; afterwards only the quiet two-week card can appear.
+* Focus is trapped inside the dialog, the page behind it cannot scroll, and the whole thing
+  respects `prefers-reduced-motion`.
+
+### PWA
+
+* **Manifest**: four app shortcuts (Viewer, GuidedPath, Tools, Contact) with icons,
+  `launch_handler` (focus the existing window instead of opening a second one), `handle_links`
+  and the existing PDF `file_handlers`.
+* **Service worker**: navigation preload enabled (the page request starts while the worker boots,
+  so first paint is faster), a `PING` message for diagnostics, and `skipWaiting` already wired to
+  the update toast.
+* Verified offline: with the network disabled, `tools.html` still loads from cache and renders
+  the full tool grid.
+
+
 ## v1.8.0 — contact page, community links, and a stability pass
 
 ### Added

@@ -2,7 +2,7 @@
 
 A universal PDF workspace that runs entirely in the browser: read, search, annotate, edit, convert, and embed PDFs without uploading anything.
 
-**v1.8.0** · static files · no build step · no backend · no account
+**v1.9.0** · static files · no build step · no backend · no account
 
 ---
 

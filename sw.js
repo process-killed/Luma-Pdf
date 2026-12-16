@@ -1,10 +1,11 @@
 /* Luma PDF service worker — offline application shell.
    Documents you save are stored by the page in IndexedDB, not here. */
-const VERSION = 'luma-pdf-v1.8.0';
+const VERSION = 'luma-pdf-v1.9.0';
 const SHELL_CACHE = VERSION + '-shell';
 const RUNTIME_CACHE = VERSION + '-runtime';
 
 // Cached during install: the app shell only, so the first load is fast.
+// Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
 // Cached during install: pages and styles only (~150 KB), so a first visit is fast.
@@ -174,11 +175,15 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
     await self.clients.claim();
+  try {
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+  } catch { /* not supported */ }
   })());
 });
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'PING') event.source?.postMessage?.({ type: 'PONG', version: VERSION });
 });
 
 self.addEventListener('fetch', (event) => {
@@ -205,7 +210,9 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    const fresh = await fetch(request);
+    const fresh = (await self.registration.navigationPreload?.getState?.())?.enabled
+      ? await (request.preloadResponse || fetch(request))
+      : await fetch(request);
     if (fresh && fresh.ok) cache.put(request, fresh.clone());
     return fresh;
   } catch {

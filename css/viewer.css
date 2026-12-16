@@ -33,7 +33,7 @@ body.viewer-page { overflow: hidden; }
 
 /* Page */
 .page-wrap { position: relative; flex: none; background: #fff; box-shadow: var(--page-shadow); border-radius: 2px; }
-.page-wrap.is-loading::after {
+.page-wrap.is-loading:not(.rendered)::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: linear-gradient(100deg, #f4f4f7 20%, #fafafc 40%, #f4f4f7 60%);
   background-size: 200% 100%; animation: luma-shimmer 1.2s linear infinite;
@@ -200,12 +200,12 @@ body.viewer-page { overflow: hidden; }
 .page-wrap.rendered::after { content: none; }
 @keyframes page-skeleton { 0% { background-position: 0 0, 120% 0; } 100% { background-position: 0 0, -120% 0; } }
 :root[data-theme="dark"] .page-wrap.is-empty::after,
-:root[data-theme="dark"] .page-wrap.is-loading::after {
+:root[data-theme="dark"] .page-wrap.is-loading:not(.rendered)::after {
   background: linear-gradient(90deg, #1c1c24 0%, #262630 50%, #1c1c24 100%);
   background-size: 240% 100%;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-wrap.is-empty::after, .page-wrap.is-loading::after { animation: none; }
+  .page-wrap.is-empty::after, .page-wrap.is-loading:not(.rendered)::after { animation: none; }
 }
 
 /* Distraction-free mode: an exit that works without a mouse. */
