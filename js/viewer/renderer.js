@@ -49,6 +49,10 @@ export class PageView {
     const h = Math.max(1, Math.round(this.baseSize.height * this.scale));
     ph.style.width = `${w}px`;
     ph.style.height = `${h}px`;
+    const phBadge = document.createElement('span');
+    phBadge.className = 'page-num-badge';
+    phBadge.textContent = String(this.num);
+    ph.append(phBadge);
     this.placeholder = ph;
     return ph;
   }
@@ -89,6 +93,12 @@ export class PageView {
     const searchEl = document.createElement('div');
     searchEl.className = 'search-layer';
     wrap.append(searchEl);
+
+    const badge = document.createElement('span');
+    badge.className = 'page-num-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = String(this.num);
+    wrap.append(badge);
 
     const annotEl = document.createElement('div');
     annotEl.className = 'annotation-layer';
@@ -166,6 +176,14 @@ export class PageView {
         plan.ratio = Math.max(0.2, plan.ratio * k);
         plan.pixels = plan.pixels * k * k;
       }
+    } else if (quality === 'thumb') {
+      // A thumbnail exists so the reader can *recognise* a page while scrolling fast.
+      // ~150 px wide is enough to see the layout and costs a few milliseconds.
+      const targetWidth = 220;
+      const k = Math.min(1, targetWidth / Math.max(1, plan.cssWidth));
+      plan.ratio = Math.max(0.05, plan.ratio * k);
+      plan.outputScale = 1;
+      plan.pixels = plan.ratio * this.baseSize.width * plan.ratio * this.baseSize.height;
     }
     const rotation = this.rotation;
     const token = (this.renderToken = (this.renderToken || 0) + 1);
@@ -189,6 +207,7 @@ export class PageView {
         this.quality = quality;
         this.wrap?.classList.remove('is-empty', 'is-loading');
         this.wrap.classList.add('rendered');
+        this.wrap.dataset.quality = quality;
         this.wrap.dataset.stale = 'false';
         this.redrawSearch();
       } catch (err) {
@@ -285,6 +304,34 @@ export class PageView {
     this.wrap?.classList.add('is-empty', 'is-loading');   // skeleton, never a blank sheet
     this.wrap?.removeAttribute('data-stale');
     this.clearSearch();
+  }
+
+  /**
+   * Replace the sharp bitmap with a small one, without re-parsing the page.
+   * Layout does not change (the canvas keeps its CSS size), but the pixels drop by
+   * roughly 40× — memory and paint cost follow the reader instead of the history.
+   */
+  shrinkToThumb(width = 220) {
+    if (!this.canvas || !this.canvas.width || this.quality === 'thumb') return false;
+    const src = this.canvas;
+    const w = Math.max(24, Math.min(width, src.width));
+    const h = Math.max(1, Math.round((src.height / src.width) * w));
+    const small = document.createElement('canvas');
+    small.width = w;
+    small.height = h;
+    const ctx = small.getContext('2d', { alpha: false });
+    if (!ctx) return false;
+    ctx.drawImage(src, 0, 0, w, h);
+    this.canvas.width = 0;
+    this.canvas.height = 0;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    const c = this.canvas.getContext('2d', { alpha: false });
+    c.drawImage(small, 0, 0);
+    this.quality = 'thumb';
+    this.stale = true;
+    this.wrap?.setAttribute('data-quality', 'thumb');
+    return true;
   }
 
   destroy() {

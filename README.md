@@ -2,7 +2,7 @@
 
 A universal PDF workspace that runs entirely in the browser: read, search, annotate, edit, convert, and embed PDFs without uploading anything.
 
-**v1.9.0** · static files · no build step · no backend · no account
+**v1.10.0** · static files · no build step · no backend · no account
 
 ---
 
@@ -58,6 +58,9 @@ peak-limited below 0 dBFS so a gain-adding tool cannot hand you a clipped file.
   small screen and roughly halves the work per page.
 * Pages far from the viewport are unmounted, so a 400-page document keeps ~38 page nodes
   instead of 400.
+* While scrolling, visible pages render as 220 px thumbnails with a page-number badge — you can
+  always see which page you are passing. On settle, the current page and its neighbours go
+  sharp and everything else is downgraded to a thumbnail in place.
 * Rendering always yields to input: queued renders are dropped when you tap or scroll, and
   a new render waits for the interaction to paint.
 * Open `performance` marks in DevTools (`luma:module`, `luma:pdf-parsed`,

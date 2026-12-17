@@ -442,41 +442,60 @@ export class Viewer {
       this.ensureSizesAround(first, last).catch(() => {});
     }
 
-    const busy = !force && (performance.now() - (this._lastScrollAt || 0) < 110);
+    const sinceScroll = performance.now() - (this._lastScrollAt || 0);
+    const busy = !force && sinceScroll < 220;
+    const fast = busy && (this._scrollSpeed || 0) > 0.9;   // px per ms
+
     for (let i = first; i <= last; i++) {
       const num = i + 1;
+      const pv = this.pages[i];
+      // Put the real node in place synchronously: mounting is a couple of DOM nodes, and
+      // it means a flick never shows an empty gap where a page should be.
+      if (pv && !pv.wrap && !pv.rendering) {
+        const parent = pv.placeholder?.parentElement || this.stack;
+        pv.mountInto(parent);
+        pv.applySize(this.scale);
+      }
       if (busy) {
-        // Scrolling: every page on screen gets a cheap preview, so nothing the reader
-        // can see is ever left blank. Pages that already have pixels are skipped.
-        this.requestRender(num, false, 'preview');
+        // While scrolling every visible page gets a *thumbnail*: enough to recognise the
+        // page and find the one you want, cheap enough to keep up with a flick.
+        this.requestRender(num, false, 'thumb');
         continue;
       }
       this.requestRender(num, force);
     }
+
     if (busy) {
+      // Pages we have already scrolled past are no longer worth a thumbnail.
+      this.queue.dropFor((job) => job.meta?.quality === 'thumb' && !this.visible.has(job.meta.num));
       clearTimeout(this._scrollRenderTimer);
       this._scrollRenderTimer = setTimeout(() => {
         if (!this.destroyed) this.renderVisible(true);
-      }, 120);
+      }, fast ? 90 : 130);
+      // Let the page under the reader win the race, always.
+      this.focusCurrent();
+    } else {
+      this.trimCache();
+      this.focusCurrent();
+      this.unmountDistant(first, last);
     }
-    this.trimCache();
-    if (!busy) this.unmountDistant(first, last);
   }
 
   requestRender(num, force = false, quality = 'full') {
     const pv = this.pages[num - 1];
     if (!pv || this.destroyed) return;
     if (pv.rendering) return;
-    if (quality === 'preview') {
-      if (pv.rendered) return;                 // a preview is only worth it on a blank page
+    if (quality === 'preview' || quality === 'thumb') {
+      if (pv.rendered) return;                 // cheap passes are only for blank pages
     } else if (pv.rendered && !pv.stale && !force && pv.quality === 'full') {
       return;
     }
     this.queue.run(async () => {
       if (this.destroyed) return;
-      if (!force) {
+      if (!force && quality === 'full') {
         // Never begin a long render on top of an interaction: a tap or a swipe must be
-        // painted first (this is what INP measures).
+        // painted first (this is what INP measures). Thumbnails are a few milliseconds,
+        // and they are exactly what the reader needs while flicking, so they skip this.
         const since = performance.now() - Math.max(this._lastInteraction || 0, this._lastScrollAt || 0);
         if (since < 100) {
           await new Promise((r) => setTimeout(r, Math.min(160, 110 - since)));
@@ -484,8 +503,9 @@ export class Viewer {
         }
       }
       if (quality === 'full' && !this.visible.has(num) && !force && pv.quality !== 'full') return;
-      if (quality === 'preview' && pv.rendered) return;
+      if ((quality === 'preview' || quality === 'thumb') && pv.rendered) return;
       if (quality === 'full' && pv.rendered && !pv.stale && !force && pv.quality === 'full') return;
+
       if (!pv.wrap) {
         // The real node replaces a placeholder of identical size, so layout (and the
         // cached metrics) stay valid — no forced re-measure while scrolling.
@@ -501,11 +521,17 @@ export class Viewer {
       // searchable/selectable without waiting for a zoom.
       if (!this.zooming && quality !== 'preview') pv.ensureTextLayer(this.doc, this.scale);
       this.onEvent('pageRendered', { page: num, quality });
-      // A preview is a stopgap: sharpen it once the main thread has a moment.
-      if (quality === 'preview' && this.visible.has(num) && !this.zooming) {
-        setTimeout(() => { if (!this.destroyed) this.requestRender(num, true, 'full'); }, 40);
+      // Cheap passes are a stopgap. Sharpen them only once the reader has stopped, and
+      // only for the page they are actually looking at.
+      if ((quality === 'preview' || quality === 'thumb') && this.visible.has(num) && !this.zooming) {
+        setTimeout(() => {
+          if (this.destroyed) return;
+          if (performance.now() - (this._lastScrollAt || 0) < 260) return;   // still scrolling
+          if (num !== this.current && !this.visible.has(num)) return;
+          this.requestRender(num, true, 'full');
+        }, quality === 'thumb' ? 220 : 40);
       }
-    }).catch((e) => console.warn('render queue', e));
+    }, { front: num === this.current, meta: { num, quality } }).catch((e) => console.warn('render queue', e));
   }
 
   buildTextLayers() {
@@ -541,7 +567,23 @@ export class Viewer {
     }
   }
 
+  /**
+   * Keep the current page sharp and let its neighbours keep their sharpness; everything
+   * else is downgraded to a thumbnail so the reader's page always has the memory and the
+   * main thread to itself.
+   */
+  focusCurrent() {
+    const keep = new Set([this.current, this.current - 1, this.current + 1]);
+    for (const pv of this.pages) {
+      if (!pv || !pv.rendered || pv.quality !== 'full') continue;
+      if (keep.has(pv.num)) continue;
+      if (pv.num === this.current) continue;
+      pv.shrinkToThumb();
+    }
+  }
+
   trimCache() {
+    this.focusCurrent();
     const limit = Math.max(3, this.profile.cachePages || 4);
     let guard = 0;
     while (this.renderedOrder.length > limit && guard++ < 64) {
@@ -558,14 +600,15 @@ export class Viewer {
 
   /* ---------- Navigation ---------- */
   attachInteractions() {
-    const touch = () => {
+    // A tap or a key press outranks rendering (INP). A scroll does not: scrolling is
+    // exactly when the reader needs to see which page they are passing.
+    const interrupt = () => {
       this._lastInteraction = performance.now();
-      // Drop renders that have not started yet: the reader is doing something else and
-      // renderVisible() will ask again when they stop.
       if (this.queue.pending > 0) this.queue.clear();
     };
-    ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach((evt) =>
-      this.workspace.addEventListener(evt, touch, { passive: true, capture: true }));
+    ['pointerdown', 'keydown'].forEach((evt) =>
+      this.workspace.addEventListener(evt, interrupt, { passive: true, capture: true }));
+    this.workspace.addEventListener('wheel', () => { this._lastInteraction = performance.now(); }, { passive: true, capture: true });
     this._onScroll = () => this.onScrollFrame(false);
     this.workspace.addEventListener('scroll', this._onScroll, { passive: true });
 
@@ -606,7 +649,15 @@ export class Viewer {
 
   onScrollFrame(force) {
     if (this.destroyed) return;
-    this._lastScrollAt = performance.now();
+    const now = performance.now();
+    const pos = this.mode === 'horizontal' ? this.workspace.scrollLeft : this.workspace.scrollTop;
+    if (this._lastScrollPos !== undefined && this._lastScrollAt) {
+      const dt = Math.max(1, now - this._lastScrollAt);
+      const v = Math.min(24, Math.abs(pos - this._lastScrollPos) / dt);
+      this._scrollSpeed = this._scrollSpeed ? this._scrollSpeed * 0.6 + v * 0.4 : v;
+    }
+    this._lastScrollPos = pos;
+    this._lastScrollAt = now;
     const num = this.pageAtViewport();
     if (num !== this.current && this.mode !== 'single') {
       this.current = num;

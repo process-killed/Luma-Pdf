@@ -8,13 +8,13 @@ export const APP = {
   tagline: 'A universal PDF workspace that runs entirely in your browser.',
   origin: (typeof location !== 'undefined' ? location.origin + location.pathname.replace(/\/[^/]*$/, '/') : 'https://lumapdf.example/'),
   repo: 'https://github.com/',
-  version: '1.9.0',
-  build: '2026-12-16 17:40 IST',
-  buildId: 'b2026-12-16-1'
+  version: '1.10.0',
+  build: '2026-12-17 12:30 IST',
+  buildId: 'b2026-12-17-1'
 };
 
 /** Asset version query — bump together with APP.version on every real change. */
-export const ASSET_V = '1.9.0';
+export const ASSET_V = '1.10.0';
 
 export const PATHS = {
   pdfjs: 'vendor/pdfjs/pdf.min.js',

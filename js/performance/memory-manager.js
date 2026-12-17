@@ -2,11 +2,22 @@
 export class TaskQueue {
   constructor(limit = 2) { this.limit = Math.max(1, limit); this.running = 0; this.queue = []; }
   setLimit(n) { this.limit = Math.max(1, n); this.pump(); }
-  run(task) {
+  /**
+   * Queue a task. `front: true` jumps the queue — used for the page the reader is on,
+   * so it is always sharp before its neighbours.
+   */
+  run(task, { front = false, meta = null } = {}) {
     return new Promise((resolve, reject) => {
-      this.queue.push({ task, resolve, reject });
+      const job = { task, resolve, reject, meta };
+      if (front) this.queue.unshift(job);
+      else this.queue.push(job);
       this.pump();
     });
+  }
+
+  /** Drop queued (not yet started) jobs for the given page numbers. */
+  dropFor(predicate) {
+    this.queue = this.queue.filter((job) => !predicate(job));
   }
   pump() {
     while (this.running < this.limit && this.queue.length) {

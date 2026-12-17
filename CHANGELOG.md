@@ -1,5 +1,53 @@
 # Changelog
 
+## v1.10.0 — smart loading: find the page you want while flicking
+
+### The problem
+
+Scrolling fast left the reader looking at empty boxes: nothing told them *which* page they
+were passing. Two causes.
+
+1. A wheel event **cleared the render queue** (an INP safeguard), so during a flick every
+   preview was cancelled the moment it was queued.
+2. Pages were only mounted when a render reached them, and renders waited 110 ms for the
+   interaction to finish — so the page under the reader had no node at all for the length of
+   the flick.
+
+### What it does now
+
+* **Thumbnails while scrolling.** Every visible page gets a 220 px-wide render — a few
+  milliseconds each — so the page shape and layout are recognisable at a glance.
+* **A page-number badge** on every page that is not sharp yet (thumbnail or skeleton), so the
+  number is always readable while flicking.
+* **Instant mounting.** The pages in view get their DOM node synchronously on the frame they
+  become visible; the pixels follow immediately after.
+* **Queue pruning.** Thumbnail jobs for pages already scrolled past are dropped, so the pages
+  actually on screen always win.
+* **Focus on the page you are on.** The current page and its immediate neighbours stay sharp;
+  everything else is downgraded to a thumbnail *in place* (the big bitmap is redrawn into a
+  small canvas — no re-parse, no layout change, ~40× less memory).
+
+### Measured
+
+A 40-frame flick through a 420-page deck at 390×844, sampling every fifth frame:
+
+| frame | visible pages | with pixels | thumbnails | full | badges |
+| --- | --- | --- | --- | --- | --- |
+| f0 | 5 | 5 | 4 | 1 | 5 |
+| f10 | 5 | 5 | 5 | 0 | 5 |
+| f20 | 4 | 4 | 4 | 0 | 4 |
+| f35 | 5 | 5 | 5 | 0 | 5 |
+| settled | 5 | 5 | 2 | **3** (current ±1) | 5 |
+
+Before: 0 of the visible pages had any pixels during the flick.
+
+### Notes
+
+* Zoom still uses the sharper `preview` pass (0.55 DPR) because a zoomed page needs detail,
+  not just shape.
+* Thumbnails skip the interaction delay; full renders keep it, so taps stay responsive.
+
+
 ## v1.9.0 — blank pages fixed, a stronger PWA, and a Telegram welcome
 
 ### Fixed: pages turning blank

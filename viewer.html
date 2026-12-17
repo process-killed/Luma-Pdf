@@ -27,18 +27,18 @@
 </script>
 
 <!-- Critical modules start downloading while the first script is still parsing. -->
-<link rel="modulepreload" href="js/app.js?v=1.9.0">
-<link rel="modulepreload" href="js/config.js?v=1.9.0">
-<link rel="modulepreload" href="js/state.js?v=1.9.0">
-<link rel="modulepreload" href="js/theme.js?v=1.9.0">
-<link rel="modulepreload" href="js/viewer/pdf-engine.js?v=1.9.0">
-<link rel="modulepreload" href="js/viewer/viewer.js?v=1.9.0">
-<link rel="modulepreload" href="js/viewer/renderer.js?v=1.9.0">
-<link rel="modulepreload" href="js/viewer/toolbar.js?v=1.9.0">
-<link rel="modulepreload" href="js/ui/ui.js?v=1.9.0">
-<link rel="modulepreload" href="js/ui/icons.js?v=1.9.0">
-<link rel="modulepreload" href="js/utils/dom.js?v=1.9.0">
-<link rel="modulepreload" href="js/utils/pdflib.js?v=1.9.0">
+<link rel="modulepreload" href="js/app.js?v=1.10.0">
+<link rel="modulepreload" href="js/config.js?v=1.10.0">
+<link rel="modulepreload" href="js/state.js?v=1.10.0">
+<link rel="modulepreload" href="js/theme.js?v=1.10.0">
+<link rel="modulepreload" href="js/viewer/pdf-engine.js?v=1.10.0">
+<link rel="modulepreload" href="js/viewer/viewer.js?v=1.10.0">
+<link rel="modulepreload" href="js/viewer/renderer.js?v=1.10.0">
+<link rel="modulepreload" href="js/viewer/toolbar.js?v=1.10.0">
+<link rel="modulepreload" href="js/ui/ui.js?v=1.10.0">
+<link rel="modulepreload" href="js/ui/icons.js?v=1.10.0">
+<link rel="modulepreload" href="js/utils/dom.js?v=1.10.0">
+<link rel="modulepreload" href="js/utils/pdflib.js?v=1.10.0">
 
 <script>
   try {
@@ -906,6 +906,22 @@ body.viewer-page { overflow: hidden; }
 }
 .zen-exit:hover { opacity: 1; }
 .zen-exit svg { transform: rotate(180deg); }
+
+/* Page number chip: visible while a page is only a thumbnail or a skeleton, so the
+   reader can always tell which page they are passing. */
+.page-num-badge {
+  position: absolute; top: 8px; right: 8px; z-index: 4;
+  min-width: 26px; padding: 2px 7px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums;
+  color: var(--text-inverse); text-align: center;
+  background: color-mix(in srgb, var(--ink-900) 70%, transparent);
+  backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity var(--dur-2, .18s) var(--ease-out, ease);
+  pointer-events: none;
+}
+.page-wrap[data-quality="thumb"] .page-num-badge,
+.page-wrap:not(.rendered) .page-num-badge { opacity: 1; }
+.page-ph .page-num-badge { position: static; opacity: 1; }
 
 /* css/toolbar.css */
 /* Viewer toolbar */
@@ -1835,6 +1851,6 @@ body.gp-playing .viewer-app { padding: 0; }
 <div class="toast-host" aria-live="polite"></div>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>
-<script type="module" src="js/pages/viewer.js?v=1.9.0"></script>
+<script type="module" src="js/pages/viewer.js?v=1.10.0"></script>
 </body>
 </html>
