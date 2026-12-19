@@ -610,7 +610,7 @@ export class GuidedPathStudio {
     }
     this.dirty = true;
     this.render();
-    toast('Step updated', { duration: 1200 });
+    // No toast: the timeline already shows the change, and a popup on every edit is noise.
   }
 
   addQuizOption(step) {

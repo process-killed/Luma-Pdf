@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.10.1 — a proper README
+
+Documentation-only release, plus one small UX fix found while shooting the screenshots.
+
+* **New `README.md`** (1,000+ lines): a rendered banner, real screenshots of every surface
+  (light, dark, mobile), seven Mermaid diagrams (tour lifecycle, render pipeline, architecture,
+  data model, PWA states), the full 65-tool catalogue in collapsible sections, measured
+  performance and audio numbers, the `.lumatour` package spec, embedding examples, the design
+  system (fonts, spacing, colour tokens), and honest limitations.
+* **`assets/readme/`** — banner + ten optimised WebP screenshots (~540 KB total).
+* **Studio**: closing the step inspector no longer pops a "Step updated" toast on every edit — the
+  timeline already shows the change.
+
+
 ## v1.10.0 — smart loading: find the page you want while flicking
 
 ### The problem
