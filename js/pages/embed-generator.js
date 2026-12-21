@@ -81,7 +81,11 @@ function normalisePreset(preset) {
 }
 
 function labelFor(key) {
-  return { minimal: 'Minimal', professional: 'Professional', reading: 'Reading', dark: 'Dark', mobile: 'Mobile', docs: 'Documentation', presentation: 'Presentation' }[key] || key;
+  return {
+    minimal: 'Minimal', professional: 'Professional', reading: 'Reading', dark: 'Dark', mobile: 'Mobile',
+    docs: 'Documentation', presentation: 'Presentation', preview: 'Preview cover', branded: 'Branded',
+    tour: 'Guided tour'
+  }[key] || key;
 }
 
 function buildControls() {
@@ -105,6 +109,33 @@ function buildControls() {
 }
 
 function controlFor(p) {
+  if (p.key === 'accent') {
+    const row = document.createElement('div');
+    row.className = 'row-between';
+    row.style.gap = '10px';
+    const value = S.cfg.accent || '#6d4aff';
+    row.innerHTML = `<label class="label" for="gen-accent" style="flex:1">${escapeHtml(p.label)}</label>
+      <span class="row" style="gap:6px">
+        <input type="color" id="gen-accent" data-key="accent" value="${escapeHtml(value)}"
+          style="width:36px;height:28px;border:none;background:none;padding:0;cursor:pointer">
+        <input class="input input-sm" id="gen-accent-hex" type="text" value="${escapeHtml(S.cfg.accent || '')}"
+          placeholder="default" style="max-width:90px;font-family:ui-monospace,monospace;font-size:11px">
+        <button class="btn btn-ghost btn-sm" data-clear-accent type="button" title="Use the default">Reset</button>
+      </span>`;
+    const picker = row.querySelector('#gen-accent');
+    const hex = row.querySelector('#gen-accent-hex');
+    picker.addEventListener('input', () => { S.cfg.accent = picker.value; hex.value = picker.value; update({ preview: false }); });
+    hex.addEventListener('input', () => {
+      const v = hex.value.trim();
+      if (!v) { S.cfg.accent = ''; update({ preview: false }); return; }
+      if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) { S.cfg.accent = v; picker.value = v.length === 4 ? '#' + v.slice(1).split('').map((c) => c + c).join('') : v; update({ preview: false }); }
+    });
+    row.querySelector('[data-clear-accent]').addEventListener('click', () => {
+      S.cfg.accent = ''; hex.value = ''; picker.value = '#6d4aff'; update({ preview: false });
+    });
+    return row;
+  }
+
   const row = document.createElement('div');
   row.className = 'row-between';
   row.style.gap = '10px';
@@ -140,6 +171,18 @@ function controlFor(p) {
       <input class="input input-sm" id="gen-${p.key}" data-key="${p.key}" type="number" min="${p.min || 1}" value="${current ?? 1}" style="max-width:90px">`;
     row.querySelector('input').addEventListener('input', (e) => {
       S.cfg[p.key] = Number(e.target.value) || 1;
+      update({ preview: false });
+    });
+    return row;
+  }
+
+  if (p.type === 'number') {
+    const value = current ?? p.min ?? 0;
+    row.innerHTML = `<label class="label" for="gen-${p.key}" style="flex:1">${escapeHtml(p.label)}</label>
+      <input class="input input-sm" id="gen-${p.key}" data-key="${p.key}" type="number"
+        min="${p.min ?? 0}" max="${p.max ?? 1}" step="${p.step ?? 0.05}" value="${value}" style="max-width:90px">`;
+    row.querySelector('input').addEventListener('input', (e) => {
+      S.cfg[p.key] = Number(e.target.value);
       update({ preview: false });
     });
     return row;

@@ -9,7 +9,7 @@ import { ThumbnailPanel } from '../viewer/thumbnails.js';
 import { AnnotationManager } from '../viewer/annotations.js';
 import { Toolbar } from '../viewer/toolbar.js';
 import { KeyController } from '../viewer/keyboard.js';
-import { parseEmbedConfig } from '../embed/config.js';
+import { parseEmbedConfig, parsePageRange } from '../embed/config.js';
 import { EmbedBridge, allowedOriginsFromParams } from '../embed/messaging.js';
 import { parseBool } from '../utils/urls.js';
 import { APP } from '../config.js';
@@ -39,10 +39,9 @@ function main() {
   applyTheme(config.theme);
   document.documentElement.dataset.readbg = config.background;
 
-  if (config.watermark) {
-    els.watermark.hidden = false;
-    els.watermark.innerHTML = `<span>${escapeHtml(config.watermark)}</span>`;
-  }
+  applyAccent(config.accent);
+  paintWatermark();
+  if (config.sync) restoreFromHash();
 
   if (config.sidebar) {
     els.sidebar.dataset.collapsed = 'false';
@@ -57,15 +56,84 @@ function main() {
   wireMobile();
   wireSidebar();
 
+  installBridge();
+
   if (!config.file) {
     showMessage('No PDF specified', 'Add a <code>file</code> parameter with the URL of a PDF, for example <code>embed.html?file=https://example.com/report.pdf</code>.');
     ready();
     return;
   }
 
-  loadDocument();
-  installBridge();
+  if (config.poster) {
+    S.toolbar?.setDocument(config.title || filename(config.file), '');
+    showPoster();
+  } else {
+    loadDocument();
+  }
   ready();
+}
+
+/** Accent colour: two tokens are enough to recolour buttons, focus rings and chips. */
+function applyAccent(colour) {
+  if (!colour) return;
+  const root = document.documentElement;
+  root.style.setProperty('--embed-accent', colour);
+  root.style.setProperty('--brand-500', colour);
+  root.style.setProperty('--brand-600', colour);
+  root.style.setProperty('--accent-text', colour);
+  root.style.setProperty('--focus-ring', colour);
+  root.style.setProperty('--accent-soft', `color-mix(in srgb, ${colour} 16%, transparent)`);
+}
+
+function paintWatermark() {
+  if (!config.watermark) return;
+  els.watermark.hidden = false;
+  els.watermark.dataset.pos = config.watermarkPos || 'diagonal';
+  els.watermark.style.setProperty('--wm-opacity', `${Math.round((config.watermarkOpacity ?? 0.22) * 100)}%`);
+  const count = config.watermarkPos === 'tiled' ? 9 : 1;
+  els.watermark.innerHTML = Array.from({ length: count }, () => `<span>${escapeHtml(config.watermark)}</span>`).join('');
+}
+
+function showPoster() {
+  const poster = document.getElementById('embed-poster');
+  poster.hidden = false;
+  els.poster = poster;
+  const name = config.title || filename(config.file);
+  poster.querySelector('[data-ref="posterTitle"]').textContent = name;
+  const sub = poster.querySelector('[data-ref="posterText"]');
+  if (config.posterText) sub.textContent = config.posterText;
+  else sub.hidden = true;
+  const mark = poster.querySelector('[data-ref="posterMark"]');
+  mark.innerHTML = config.logo
+    ? `<img src="${escapeHtml(config.logo)}" alt="">`
+    : `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8.5" fill="var(--brand-500, #6e56cf)"/><path d="M10.6 8h6.9l4.9 4.8V23a1.4 1.4 0 0 1-1.4 1.4H10.6A1.4 1.4 0 0 1 9.2 23V9.4A1.4 1.4 0 0 1 10.6 8z" fill="#fff"/></svg>`;
+  // Page count and size are only known once we fetch — ask for the headers only.
+  fetch(config.file, { method: 'HEAD', mode: 'cors' })
+    .then((res) => {
+      const size = Number(res.headers.get('content-length'));
+      const cell = poster.querySelector('[data-ref="posterSize"]');
+      if (Number.isFinite(size) && size > 0) cell.textContent = size > 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
+      else cell.closest('div').hidden = true;
+    })
+    .catch(() => {
+      const cell = poster.querySelector('[data-ref="posterSize"]');
+      if (cell) cell.closest('div').hidden = true;
+    });
+  const range = parsePageRange(config.pages);
+  const pagesCell = poster.querySelector('[data-ref="posterPages"]');
+  if (range) pagesCell.textContent = `${range.length} page${range.length === 1 ? '' : 's'}`;
+  else pagesCell.closest('div').hidden = true;
+  document.getElementById('poster-open').addEventListener('click', () => {
+    poster.hidden = true;
+    S.bridge?.emit('luma:loadRequested', { file: config.file });
+    loadDocument();
+  });
+  S.bridge?.emit('luma:poster', { title: name, file: config.file });
+}
+
+function restoreFromHash() {
+  const m = /#page=(\d+)/.exec(location.hash);
+  if (m) config.page = Math.max(1, Number(m[1]) || 1);
 }
 
 function ready() {
@@ -98,9 +166,9 @@ function buildToolbar() {
     navigation: config.navigation,
     moreMenu: false,
     onSidebar: toggleSidebar,
-    onPrev: () => S.viewer?.prevPage(),
-    onNext: () => S.viewer?.nextPage(),
-    onGoTo: (n) => S.viewer?.goToPage(n),
+    onPrev: () => stepPage(-1),
+    onNext: () => stepPage(1),
+    onGoTo: (n) => gotoPage(S.range ? S.range[Math.max(0, Math.min(S.range.length - 1, Number(n) - 1))] : n),
     onZoomIn: () => S.viewer?.zoomIn().then(syncZoom),
     onZoomOut: () => S.viewer?.zoomOut().then(syncZoom),
     onZoom: (z) => S.viewer?.setZoom(z).then(syncZoom),
@@ -131,7 +199,7 @@ function buildToolbar() {
   }).mount();
   S.toolbar.setMode(config.pageMode);
   S.toolbar.setDocument('Loading…', '');
-  if (!config.hideLogo) {
+  if (!config.hideLogo || config.brand) {
     const brand = document.createElement('a');
     brand.className = 'embed-brand';
     brand.href = 'index.html';
@@ -152,6 +220,11 @@ async function loadDocument() {
     });
     S.doc = doc;
     els.status.hidden = true;
+    S.range = parsePageRange(config.pages, doc.numPages);
+    if (S.range) {
+      const start = S.range.includes(config.page) ? config.page : S.range[0];
+      config.page = start;
+    }
 
     const device = detectDevice();
     const profile = profileConfig(recommendProfile(device));
@@ -169,10 +242,12 @@ async function loadDocument() {
     });
     await S.viewer.init({ startPage: config.page });
 
-    S.toolbar?.setDocument(filename(config.file), `${doc.numPages} pages`);
-    S.toolbar?.setPage(S.viewer.current, doc.numPages);
+    const shownCount = S.range ? S.range.length : doc.numPages;
+    S.toolbar?.setDocument(config.title || filename(config.file), `${shownCount} page${shownCount === 1 ? '' : 's'}`);
+    if (config.brand) paintBrand();
+    S.toolbar?.setPage(relativePage(S.viewer.current), shownPages());
     S.toolbar?.setZoom(Math.round(S.viewer.scale * 100));
-    document.getElementById('mobile-total').textContent = '/ ' + doc.numPages;
+    document.getElementById('mobile-total').textContent = '/ ' + shownPages();
 
     S.search = new SearchController({ doc, viewer: S.viewer, onState: onSearchState });
 
@@ -186,7 +261,7 @@ async function loadDocument() {
     if (config.sidebar) {
       S.thumbs = new ThumbnailPanel({
         doc, viewer: S.viewer, container: document.getElementById('embed-thumbs'),
-        profile, onSelect: (n) => { S.viewer.goToPage(n); closeSidebarMobile(); }
+        profile, onSelect: (n) => { gotoPage(n); closeSidebarMobile(); }
       });
       S.thumbs.build();
       loadOutline();
@@ -198,7 +273,10 @@ async function loadDocument() {
     } catch { /* ignore */ }
 
     bindKeys();
-    S.bridge?.emit('luma:loaded', { pages: doc.numPages, ...infoPayload() });
+    wireSelection();
+    reportHeight();
+    if (config.sync && !location.hash) history.replaceState(null, '', `#page=${S.viewer.current}`);
+    S.bridge?.emit('luma:loaded', { pages: doc.numPages, shown: shownCount, range: S.range || null, ...infoPayload() });
     if (warnings.length) console.warn('Luma PDF embed:', warnings.join(' '));
     if (unknown.length) console.info('Luma PDF embed: ignored unknown parameters:', unknown.join(', '));
   } catch (err) {
@@ -245,7 +323,7 @@ async function loadOutline() {
         btn.className = 'outline-item';
         btn.style.paddingLeft = `${8 + item.depth * 10}px`;
         btn.innerHTML = `<span class="truncate">${escapeHtml(item.title)}</span>${item.page ? `<span class="oi-page">${item.page}</span>` : ''}`;
-        btn.addEventListener('click', () => { S.viewer.goToPage(item.page || 1); closeSidebarMobile(); });
+        btn.addEventListener('click', () => { gotoPage(item.page || 1); closeSidebarMobile(); });
         list.append(btn);
         if (item.children?.length) list.append(build(item.children));
       });
@@ -257,12 +335,65 @@ async function loadOutline() {
   }
 }
 
+/** Pages the embed is allowed to show (null = the whole document). */
+function shownPages() { return S.range ? S.range.length : (S.doc?.numPages || 0); }
+
+/** Relative position inside the allowed range (1-based). */
+function relativePage(abs = S.viewer?.current || 1) {
+  if (!S.range) return abs;
+  const i = S.range.indexOf(abs);
+  return i === -1 ? 1 : i + 1;
+}
+
+function gotoPage(abs) {
+  if (!S.viewer) return;
+  let page = Math.round(Number(abs) || 1);
+  if (S.range) {
+    if (!S.range.includes(page)) {
+      // Nearest allowed page instead of a dead end.
+      page = S.range.reduce((best, p) => (Math.abs(p - page) < Math.abs(best - page) ? p : best), S.range[0]);
+    }
+  } else {
+    page = Math.min(Math.max(1, page), S.doc?.numPages || page);
+  }
+  S.viewer.goToPage(page);
+}
+
+function stepPage(delta) {
+  if (!S.range) {
+    if (delta > 0) S.viewer?.nextPage(); else S.viewer?.prevPage();
+    return;
+  }
+  const i = S.range.indexOf(S.viewer.current);
+  const next = S.range[Math.min(S.range.length - 1, Math.max(0, (i === -1 ? 0 : i) + delta))];
+  if (next) S.viewer.goToPage(next);
+}
+
 function onViewerEvent(type, detail) {
   if (type === 'pageChanged') {
-    S.toolbar?.setPage(detail.page, detail.total);
-    document.getElementById('mobile-page').value = String(detail.page);
+    if (S.range && !S.range.includes(detail.page) && !S._clamping) {
+      // Scrolling past the allowed window snaps back to the edge of it.
+      S._clamping = true;
+      gotoPage(detail.page);
+      setTimeout(() => { S._clamping = false; }, 320);
+      return;
+    }
+    S.toolbar?.setPage(relativePage(detail.page), shownPages());
+    document.getElementById('mobile-page').value = String(relativePage(detail.page));
+    document.getElementById('mobile-total').textContent = '/ ' + shownPages();
     S.thumbs?.setCurrent(detail.page);
-    S.bridge?.emit('luma:pageChanged', { page: detail.page, total: detail.total });
+    if (config.sync) {
+      const hash = `#page=${detail.page}`;
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+    }
+    S.bridge?.emit('luma:pageChanged', {
+      page: detail.page,
+      total: detail.total,
+      shownPage: relativePage(detail.page),
+      shownTotal: shownPages(),
+      range: S.range || null
+    });
+    if (config.responsive) reportHeight();
   } else if (type === 'zoomChanged') {
     S.toolbar?.setZoom(detail.percent);
     S.annots?.syncZoom();
@@ -273,6 +404,98 @@ function onViewerEvent(type, detail) {
   } else if (type === 'modeChanged') {
     S.toolbar?.setMode(detail.mode);
   }
+}
+
+/** Custom brand name/logo in place of the Luma mark. */
+function paintBrand() {
+  const brand = els.toolbar?.querySelector('.embed-brand');
+  if (!brand) return;
+  const label = escapeHtml(config.brand);
+  const icon = config.logo
+    ? `<img src="${escapeHtml(config.logo)}" alt="">`
+    : brand.querySelector('svg')?.outerHTML || '';
+  brand.innerHTML = `${icon}<span>${label}</span>`;
+  if (config.brandUrl) {
+    brand.href = config.brandUrl;
+    brand.target = '_blank';
+    brand.rel = 'noopener noreferrer';
+    brand.title = config.brand;
+  } else {
+    brand.removeAttribute('href');
+    brand.style.cursor = 'default';
+  }
+}
+
+/** Tell the host page how tall the embed wants to be, so it can size the iframe. */
+function reportHeight() {
+  if (!config.responsive) return;
+  const toolbarH = config.toolbar ? (els.toolbar?.offsetHeight || 0) : 0;
+  const page = S.viewer?.pages?.[S.viewer.current - 1];
+  const pageH = page?.wrap ? page.wrap.getBoundingClientRect().height : 0;
+  const height = Math.round(toolbarH + Math.max(360, pageH + 48));
+  if (height === S._lastHeight) return;
+  S._lastHeight = height;
+  S.bridge?.emit('luma:height', { height, width: els.app.clientWidth });
+}
+
+/** Text selection → luma:selection (useful for "quote this" features). */
+function wireSelection() {
+  let timer = null;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const text = String(document.getSelection()?.toString() || '').trim().slice(0, 600);
+      if (!text) return;
+      S.bridge?.emit('luma:selection', { text, page: S.viewer?.current || 1 });
+    }, 260);
+  });
+  window.addEventListener('resize', () => { reportHeight(); }, { passive: true });
+}
+
+/** PNG of the page the reader is looking at. */
+async function snapshotPage(pageNumber = null) {
+  const num = Math.round(Number(pageNumber) || S.viewer?.current || 1);
+  if (!S.doc) throw new Error('No document loaded.');
+  if (num < 1 || num > S.doc.numPages) throw new Error(`Page ${num} does not exist.`);
+  const pv = S.viewer?.pages?.[num - 1];
+  if (!pv) throw new Error(`Page ${num} is not mounted yet.`);
+  // A snapshot must be sharp: hold the "keep the current page sharp" policy while the
+  // requested page renders, otherwise it is downgraded to a thumbnail immediately.
+  S.viewer._focusLock = true;
+  try {
+    if (!pv.rendered || !pv.canvas?.width || pv.quality !== 'full') {
+      S.viewer.requestRender(num, true, 'full');
+      const started = Date.now();
+      while ((!pv.rendered || !pv.canvas?.width || pv.quality !== 'full') && Date.now() - started < 5000) {
+        await new Promise((r) => setTimeout(r, 80));
+      }
+    }
+  } finally {
+    S.viewer._focusLock = false;
+  }
+  if (!pv.canvas?.width) throw new Error(`Page ${num} could not be rendered.`);
+  return { page: num, dataUrl: pv.canvas.toDataURL('image/png'), width: pv.canvas.width, height: pv.canvas.height };
+}
+
+/** Temporary highlight drawn over the text layer for a phrase. */
+function highlightPhrase(text) {
+  document.querySelectorAll('.embed-hit').forEach((n) => n.remove());
+  if (!text) return 0;
+  const needle = String(text).toLowerCase();
+  let hits = 0;
+  document.querySelectorAll('.page-wrap .textLayer span').forEach((span) => {
+    if (!span.textContent || !span.textContent.toLowerCase().includes(needle)) return;
+    const r = span.getBoundingClientRect();
+    const wrap = span.closest('.page-wrap');
+    const box = wrap?.getBoundingClientRect();
+    if (!box) return;
+    const mark = document.createElement('div');
+    mark.className = 'embed-hit';
+    mark.style.cssText = `position:absolute;left:${r.left - box.left}px;top:${r.top - box.top}px;width:${r.width}px;height:${r.height}px;background:color-mix(in srgb, var(--brand-500) 32%, transparent);border-radius:3px;pointer-events:none;z-index:3`;
+    wrap.append(mark);
+    hits++;
+  });
+  return hits;
 }
 
 function syncZoom() {
@@ -325,8 +548,8 @@ function wireMobile() {
   document.querySelectorAll('[data-mobile]').forEach((b) => {
     b.addEventListener('click', () => {
       const act = b.dataset.mobile;
-      if (act === 'prev') S.viewer?.prevPage();
-      else if (act === 'next') S.viewer?.nextPage();
+      if (act === 'prev') stepPage(-1);
+      else if (act === 'next') stepPage(1);
       else if (act === 'search') S.toolbar?.openSearch();
       else if (act === 'panel') toggleSidebar();
     });
@@ -334,7 +557,9 @@ function wireMobile() {
   document.getElementById('mobile-page').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       const n = Number.parseInt(e.target.value, 10);
-      if (Number.isFinite(n)) S.viewer?.goToPage(n);
+      if (Number.isFinite(n)) {
+        gotoPage(S.range ? S.range[Math.max(0, Math.min(S.range.length - 1, n - 1))] : n);
+      }
       e.target.blur();
     }
   });
@@ -411,16 +636,111 @@ function installBridge() {
   S.bridge = new EmbedBridge({
     setPage: (p) => {
       const page = Number(p?.page ?? p);
-      if (Number.isFinite(page)) S.viewer?.goToPage(page);
-      return { page: S.viewer?.current || 1 };
+      if (Number.isFinite(page)) {
+        // A relative index is honoured when a page range is active.
+        const abs = S.range ? S.range[Math.max(0, Math.min(S.range.length - 1, page - 1))] : page;
+        gotoPage(abs);
+      }
+      return { page: S.viewer?.current || 1, shownPage: relativePage(), shownTotal: shownPages() };
     },
+    getState: () => ({
+      loaded: !!S.doc,
+      pages: S.doc?.numPages || 0,
+      page: S.viewer?.current || 1,
+      shownPage: relativePage(),
+      shownTotal: shownPages(),
+      range: S.range || null,
+      zoom: S.viewer ? Math.round(S.viewer.scale * 100) : null,
+      mode: S.viewer?.mode || null,
+      theme: config.theme,
+      accent: config.accent || '',
+      title: config.title || filename(config.file),
+      annotations: S.annots?.items?.length || 0
+    }),
+    load: () => {
+      if (S.doc) return { loaded: true };
+      const poster = document.getElementById('embed-poster');
+      if (poster) poster.hidden = true;
+      loadDocument();
+      return { loading: true };
+    },
+    setPageMode: (p) => {
+      const mode = String(p?.mode ?? p ?? '');
+      if (!['vertical', 'single', 'horizontal', 'spread', 'book'].includes(mode)) throw new Error('Unknown page mode.');
+      S.viewer?.setMode(mode);
+      S.toolbar?.setMode(mode);
+      S.bridge?.emit('luma:modeChanged', { mode });
+      return { mode };
+    },
+    rotate: (p) => {
+      const deg = Number(p?.degrees ?? 90) || 90;
+      S.viewer?.rotate(deg);
+      return { rotation: S.viewer?.rotation || 0 };
+    },
+    setBackground: (p) => {
+      const bg = String(p?.background ?? p ?? 'light');
+      if (!['light', 'dark', 'sepia', 'slate', 'paper'].includes(bg)) throw new Error('Unknown background.');
+      document.documentElement.dataset.readbg = bg;
+      return { background: bg };
+    },
+    setAccent: (p) => {
+      const colour = String(p?.accent ?? p ?? '');
+      if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour)) throw new Error('Accent must be a hex colour.');
+      applyAccent(colour);
+      return { accent: colour };
+    },
+    getMatches: () => ({
+      term: S._lastTerm || '',
+      matches: (S.search?.results || []).map((r) => ({ page: r.page, text: String(r.text || '').slice(0, 120) })),
+      total: S.search?.results?.length || 0
+    }),
+    clearSearch: () => { S.search?.clear(); S.toolbar?.closeSearch(); S._lastTerm = ''; return { ok: true }; },
+    nextMatch: () => { S.search?.next(); return { index: S.search?.active ?? 0 }; },
+    previousMatch: () => { S.search?.prev(); return { index: S.search?.active ?? 0 }; },
+    getPageText: async (p) => {
+      const num = Math.round(Number(p?.page ?? p) || S.viewer?.current || 1);
+      if (!S.doc) throw new Error('No document loaded.');
+      const page = await S.doc.getPage(Math.min(Math.max(1, num), S.doc.numPages));
+      const content = await page.getTextContent();
+      return { page: num, text: content.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim().slice(0, 20000) };
+    },
+    scrollToText: (p) => {
+      const text = String(p?.text ?? p ?? '').trim();
+      if (!text) throw new Error('scrollToText needs a text value.');
+      const needle = text.toLowerCase();
+      const spans = [...document.querySelectorAll('.page-wrap .textLayer span')];
+      const hit = spans.find((sp) => sp.textContent?.toLowerCase().includes(needle));
+      if (!hit) return { found: false };
+      const wrap = hit.closest('.page-wrap');
+      const num = Number(wrap?.dataset.page) || S.viewer?.current || 1;
+      gotoPage(num);
+      setTimeout(() => {
+        hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        highlightPhrase(text);
+      }, 220);
+      return { found: true, page: num };
+    },
+    highlightRange: (p) => {
+      const text = String(p?.text ?? p ?? '').trim();
+      if (!text) throw new Error('highlightRange needs a text value.');
+      const hits = highlightPhrase(text);
+      return { hits };
+    },
+    snapshot: async (p) => snapshotPage(p?.page ?? null),
+    getAnnotations: () => ({
+      count: S.annots?.items?.length || 0,
+      items: (S.annots?.items || []).map((a) => ({
+        id: a.id, type: a.type, page: a.page, x: a.x, y: a.y, w: a.w, h: a.h, color: a.color, text: a.text || ''
+      }))
+    }),
+    clearAnnotations: () => { S.annots?.clearAll?.(); return { count: 0 }; },
     setZoom: (p) => {
       const zoom = p?.zoom ?? p;
       if (zoom != null) S.viewer?.setZoom(String(zoom)).then(syncZoom);
       return { zoom: S.viewer ? Math.round(S.viewer.scale * 100) : 100 };
     },
-    nextPage: () => { S.viewer?.nextPage(); return { page: S.viewer?.current }; },
-    previousPage: () => { S.viewer?.prevPage(); return { page: S.viewer?.current }; },
+    nextPage: () => { stepPage(1); return { page: S.viewer?.current, shownPage: relativePage() }; },
+    previousPage: () => { stepPage(-1); return { page: S.viewer?.current, shownPage: relativePage() }; },
     searchText: (p) => {
       const term = String(p?.text ?? p ?? '');
       S.search?.run(term);
@@ -452,10 +772,10 @@ function installBridge() {
 
 function bindKeys() {
   new KeyController({
-    next: () => S.viewer?.nextPage(),
-    prev: () => S.viewer?.prevPage(),
-    first: () => S.viewer?.firstPage(),
-    last: () => S.viewer?.lastPage(),
+    next: () => stepPage(1),
+    prev: () => stepPage(-1),
+    first: () => gotoPage(S.range ? S.range[0] : 1),
+    last: () => gotoPage(S.range ? S.range[S.range.length - 1] : S.doc?.numPages || 1),
     search: () => S.toolbar?.openSearch(),
     print: () => doPrint(),
     save: () => doDownload(),

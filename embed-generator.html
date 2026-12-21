@@ -744,6 +744,59 @@ body.embed-page { background: var(--workspace); overflow: hidden; }
   transform: rotate(-24deg); white-space: nowrap; text-align: center;
 }
 
+/* ---------------------------------------------------------------------------
+   Embed v1.11 — cover card, watermark variants, accent hooks
+   (kept in CSS, not inline, because scripts/inline-critical.mjs regenerates
+   the <style> block in embed.html from these files)
+   --------------------------------------------------------------------------- */
+
+.watermark-overlay { --wm-opacity: 22%; }
+.watermark-overlay[data-pos="tiled"] {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8vh 4vw;
+  align-content: space-around; justify-items: center;
+}
+.watermark-overlay[data-pos="tiled"] span { transform: rotate(-18deg); font-size: clamp(12px, 2vw, 22px); }
+.watermark-overlay[data-pos="corner"] { place-items: end; padding: 16px; }
+.watermark-overlay[data-pos="corner"] span { transform: none; font-size: 12px; letter-spacing: .12em; }
+
+.embed-poster {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--embed-accent, var(--brand-500)) 12%, transparent), transparent 60%),
+    var(--workspace, #f4f4f7);
+}
+.embed-poster[hidden] { display: none; }
+.poster-card {
+  width: min(420px, 100%); padding: 28px 24px; text-align: center;
+  background: var(--bg-elevated, #fff); color: var(--text);
+  border: 1px solid var(--surface-border); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(12, 10, 30, .18);
+}
+.poster-mark { display: grid; place-items: center; margin-bottom: 12px; }
+.poster-mark img, .poster-mark svg { width: 44px; height: 44px; border-radius: 12px; }
+.poster-card h2 { margin: 0 0 6px; font-size: clamp(17px, 3.4vw, 21px); letter-spacing: -.01em; }
+.poster-card p { margin: 0 0 14px; color: var(--text-muted); font-size: 13.5px; line-height: 1.55; }
+.poster-meta { display: flex; gap: 22px; justify-content: center; margin: 0 0 18px; }
+.poster-meta div { text-align: center; }
+.poster-meta dt { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+.poster-meta dd { margin: 2px 0 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.poster-open { width: 100%; }
+.poster-note { margin: 12px 0 0; font-size: 11.5px; color: var(--text-muted); opacity: .85; }
+.embed-brand img { width: 16px; height: 16px; border-radius: 4px; }
+
+/* Accent: one variable, applied where it reads as "active". */
+.tb-btn[aria-pressed="true"], .tb-btn.is-active {
+  background: color-mix(in srgb, var(--embed-accent, var(--brand-500)) 16%, transparent);
+  color: var(--embed-accent, var(--accent-text));
+}
+.zoom-value:hover { color: var(--embed-accent, var(--text)); }
+.sidebar-head .sb-tab[aria-selected="true"] { color: var(--embed-accent, var(--text)); }
+.read-progress i, .progress i { background: var(--embed-accent, var(--brand-500)); }
+.embed-app .btn-primary { background: var(--embed-accent, var(--brand-600)); border-color: var(--embed-accent, var(--brand-600)); }
+.embed-app .btn-primary:hover { filter: brightness(.94); }
+.tb-page .input:focus, .mobile-bar .input:focus { border-color: var(--embed-accent, var(--brand-500)); }
+.embed-brand svg rect { fill: var(--embed-accent, #6e56cf); }
+
 /* css/animations.css */
 /* Shared motion utilities */
 .fade-in { animation: luma-fade-up var(--dur-3) var(--ease-out) both; }
@@ -1067,6 +1120,6 @@ body.embed-page { background: var(--workspace); overflow: hidden; }
 <footer data-shell="footer"></footer>
 <div class="toast-host" aria-live="polite"></div>
 
-<script type="module" src="js/pages/embed-generator.js?v=1.10.1"></script>
+<script type="module" src="js/pages/embed-generator.js?v=1.11.0"></script>
 </body>
 </html>

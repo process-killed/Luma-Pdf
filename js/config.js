@@ -8,13 +8,13 @@ export const APP = {
   tagline: 'A universal PDF workspace that runs entirely in your browser.',
   origin: (typeof location !== 'undefined' ? location.origin + location.pathname.replace(/\/[^/]*$/, '/') : 'https://lumapdf.example/'),
   repo: 'https://github.com/',
-  version: '1.10.1',
-  build: '2026-12-19 17:25 IST',
-  buildId: 'b2026-12-19-1'
+  version: '1.11.0',
+  build: '2026-12-21 18:10 IST',
+  buildId: 'b2026-12-21-1'
 };
 
 /** Asset version query — bump together with APP.version on every real change. */
-export const ASSET_V = '1.10.1';
+export const ASSET_V = '1.11.0';
 
 export const PATHS = {
   pdfjs: 'vendor/pdfjs/pdf.min.js',
@@ -201,7 +201,24 @@ export const EMBED_PARAMS = [
   { key: 'readonly', type: 'bool', label: 'Read only', group: 'Features', desc: 'Disable annotation editing and downloads.' },
   { key: 'minimal', type: 'bool', label: 'Minimal chrome', group: 'Chrome', desc: 'Strip branding and secondary controls.' },
   { key: 'hideLogo', type: 'bool', label: 'Hide logo', group: 'Chrome', desc: 'Hide the Luma PDF mark in the embed.' },
-  { key: 'watermark', type: 'string', label: 'Watermark text', group: 'Features', desc: 'Faint text overlaid on every page.' }
+  { key: 'watermark', type: 'string', label: 'Watermark text', group: 'Features', desc: 'Faint text overlaid on every page.' },
+  { key: 'watermarkOpacity', type: 'number', min: 0.05, max: 0.6, step: 0.05, label: 'Watermark opacity', group: 'Features', desc: 'How strong the watermark is (0.05–0.6).' },
+  { key: 'watermarkPos', type: 'enum', values: ['diagonal', 'tiled', 'corner'], label: 'Watermark layout', group: 'Features', desc: 'One diagonal mark, a tiled pattern, or a small corner stamp.' },
+
+  { key: 'poster', type: 'bool', label: 'Cover before loading', group: 'Loading', desc: 'Show a cover card with a button instead of downloading the PDF immediately.' },
+  { key: 'lazy', type: 'bool', label: 'Load on demand', group: 'Loading', desc: 'Alias for poster — nothing is downloaded until the reader asks.' },
+  { key: 'title', type: 'string', label: 'Cover title', group: 'Loading', desc: 'Title shown on the cover card. Defaults to the file name.' },
+  { key: 'posterText', type: 'string', label: 'Cover subtitle', group: 'Loading', desc: 'One line under the cover title.' },
+
+  { key: 'pages', type: 'string', label: 'Page range', group: 'Navigation', desc: 'Restrict the embed to some pages, e.g. 3-7 or 1,4,9-12.' },
+  { key: 'responsive', type: 'bool', label: 'Report height', group: 'Integration', desc: 'Post luma:height so the host page can resize the iframe to fit.' },
+  { key: 'parent', type: 'string', label: 'Allowed parent origin', group: 'Integration', desc: 'Only this origin may command the viewer, e.g. https://example.com' },
+  { key: 'sync', type: 'bool', label: 'Sync page to the URL', group: 'Integration', desc: 'Write #page=N to the address bar so the current page can be shared.' },
+
+  { key: 'accent', type: 'string', label: 'Accent colour', group: 'Branding', desc: 'Hex colour for buttons and highlights, e.g. #e11d48.' },
+  { key: 'brand', type: 'string', label: 'Brand name', group: 'Branding', desc: 'Replaces “Luma PDF” in the toolbar.' },
+  { key: 'brandUrl', type: 'string', label: 'Brand link', group: 'Branding', desc: 'Where the brand name points (http/https).' },
+  { key: 'logo', type: 'string', label: 'Logo URL', group: 'Branding', desc: 'Square image shown instead of the Luma mark (https).' }
 ];
 
 export const EMBED_PRESETS = {
@@ -211,7 +228,10 @@ export const EMBED_PRESETS = {
   dark: { toolbar: 1, sidebar: 1, search: 1, download: 1, print: 1, fullscreen: 1, theme: 'dark', background: 'dark' },
   mobile: { toolbar: 1, sidebar: 0, search: 1, download: 0, print: 0, fullscreen: 0, mobileToolbar: 1, theme: 'light' },
   docs: { toolbar: 1, sidebar: 1, outline: 1, search: 1, download: 0, print: 0, theme: 'light', pageMode: 'vertical' },
-  presentation: { toolbar: 0, sidebar: 0, search: 0, download: 0, print: 0, fullscreen: 0, pageMode: 'single', zoom: 'page-fit', minimal: 1, hideLogo: 1 }
+  presentation: { toolbar: 0, sidebar: 0, search: 0, download: 0, print: 0, fullscreen: 0, pageMode: 'single', zoom: 'page-fit', minimal: 1, hideLogo: 1 },
+  preview: { poster: 1, toolbar: 1, sidebar: 0, search: 0, download: 0, print: 0, fullscreen: 0, minimal: 1, pageMode: 'single', zoom: 'page-fit', watermark: 'Preview' },
+  branded: { toolbar: 1, sidebar: 0, search: 1, download: 0, print: 0, theme: 'light', accent: '#e11d48', brand: 'Your brand', hideLogo: 1 },
+  tour: { toolbar: 1, sidebar: 0, search: 0, download: 0, print: 0, annotations: 1, responsive: 1, sync: 1 }
 };
 
 export const FILE_LIMITS = {

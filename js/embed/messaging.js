@@ -7,8 +7,9 @@ import { isKnownCommand, sanitizeMessagePayload, originAllowed, parseAllowedOrig
 import { APP } from '../config.js';
 
 export const EVENTS = [
-  'luma:ready', 'luma:loaded', 'luma:error', 'luma:pageChanged', 'luma:zoomChanged',
-  'luma:searchCompleted', 'luma:fullscreenChanged', 'luma:annotationChanged', 'luma:documentInfo'
+  'luma:ready', 'luma:poster', 'luma:loaded', 'luma:error', 'luma:pageChanged', 'luma:zoomChanged',
+  'luma:searchCompleted', 'luma:fullscreenChanged', 'luma:annotationChanged', 'luma:documentInfo',
+  'luma:selection', 'luma:height', 'luma:modeChanged', 'luma:loadRequested'
 ];
 
 export class EmbedBridge {
@@ -45,6 +46,7 @@ export class EmbedBridge {
     // Accept both {type:'luma', command, payload} and {type:'luma:setPage', page: 3}.
     let command = null;
     let payload = null;
+    const requestId = typeof data.id === 'string' || typeof data.id === 'number' ? data.id : null;
     if (typeof data.command === 'string') {
       command = data.command;
       payload = sanitizeMessagePayload(data.payload ?? data.value ?? null);
@@ -64,10 +66,10 @@ export class EmbedBridge {
         if (command === 'getDocumentInfo' && result) {
           this.emit('luma:documentInfo', result);
         }
-        this.reply(event.origin, event.source, { command, ok: true, result: result ?? null });
+        this.reply(event.origin, event.source, { command, id: requestId, ok: true, result: result ?? null });
       })
       .catch((err) => {
-        this.reply(event.origin, event.source, { command, ok: false, error: String(err?.message || err) });
+        this.reply(event.origin, event.source, { command, id: requestId, ok: false, error: String(err?.message || err) });
       });
   }
 
@@ -89,5 +91,14 @@ export class EmbedBridge {
 }
 
 export function allowedOriginsFromParams(params) {
-  return parseAllowedOrigins(params.get('origin') || params.get('allowOrigins') || '');
+  const list = parseAllowedOrigins(params.get('origin') || params.get('allowOrigins') || '');
+  // `parent=https://example.com` is the single-origin, friendlier form.
+  const parent = String(params.get('parent') || '').trim();
+  if (parent) {
+    try {
+      const url = new URL(parent);
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && !list.includes(url.origin)) list.push(url.origin);
+    } catch { /* ignore */ }
+  }
+  return list;
 }

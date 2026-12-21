@@ -33,8 +33,16 @@ export function parseAllowedOrigins(raw) {
 }
 
 const MESSAGE_COMMANDS = new Set([
-  'setPage', 'setZoom', 'nextPage', 'previousPage', 'searchText', 'print', 'download',
-  'toggleSidebar', 'toggleFullscreen', 'getDocumentInfo', 'setTheme', 'open'
+  // navigation & view
+  'setPage', 'setZoom', 'nextPage', 'previousPage', 'setPageMode', 'rotate', 'setBackground',
+  'setTheme', 'setAccent', 'toggleSidebar', 'toggleFullscreen', 'getDocumentInfo', 'getState',
+  // content
+  'searchText', 'clearSearch', 'nextMatch', 'previousMatch', 'getMatches', 'getPageText',
+  'scrollToText', 'highlightRange', 'snapshot',
+  // annotations
+  'getAnnotations', 'clearAnnotations',
+  // actions
+  'print', 'download', 'open', 'load'
 ]);
 
 export function isKnownCommand(name) {

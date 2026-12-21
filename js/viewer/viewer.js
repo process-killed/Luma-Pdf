@@ -573,6 +573,7 @@ export class Viewer {
    * main thread to itself.
    */
   focusCurrent() {
+    if (this._focusLock) return;   // e.g. while a snapshot needs a sharp page
     const keep = new Set([this.current, this.current - 1, this.current + 1]);
     for (const pv of this.pages) {
       if (!pv || !pv.rendered || pv.quality !== 'full') continue;

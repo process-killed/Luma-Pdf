@@ -977,6 +977,19 @@ body.join-gate-open { overflow: hidden; }
             <tr><td><code>minimal</code></td><td>bool</td><td>0</td><td>Compact chrome, no sidebar or print.</td></tr>
             <tr><td><code>hideLogo</code></td><td>bool</td><td>0</td><td>Hide the small Luma PDF mark.</td></tr>
             <tr><td><code>watermark</code></td><td>string</td><td>—</td><td>Faint text overlaid on the reading area.</td></tr>
+            <tr><td><code>watermarkOpacity</code></td><td>number</td><td>0.22</td><td>Strength of the watermark, 0.05–0.6.</td></tr>
+            <tr><td><code>watermarkPos</code></td><td>enum</td><td>diagonal</td><td><code>diagonal</code>, <code>tiled</code> or <code>corner</code>.</td></tr>
+            <tr><td><code>poster</code> / <code>lazy</code></td><td>bool</td><td>0</td><td>Show a cover card with an <b>Open document</b> button; nothing is downloaded until the reader asks.</td></tr>
+            <tr><td><code>title</code></td><td>text</td><td>file name</td><td>Title on the cover card and in the toolbar.</td></tr>
+            <tr><td><code>posterText</code></td><td>text</td><td>—</td><td>Subtitle under the cover title.</td></tr>
+            <tr><td><code>pages</code></td><td>range</td><td>all</td><td>Restrict to a range, e.g. <code>3-7</code> or <code>1,4,9-12</code>. Navigation clamps; the counter shows relative numbers.</td></tr>
+            <tr><td><code>responsive</code></td><td>bool</td><td>0</td><td>Post <code>luma:height</code> so the host can size the iframe.</td></tr>
+            <tr><td><code>sync</code></td><td>bool</td><td>0</td><td>Write <code>#page=N</code> to the URL so the current page can be shared.</td></tr>
+            <tr><td><code>parent</code></td><td>origin</td><td>—</td><td>Only this origin may command the viewer.</td></tr>
+            <tr><td><code>accent</code></td><td>hex</td><td>—</td><td>Recolours active controls, the progress bar and highlights.</td></tr>
+            <tr><td><code>brand</code></td><td>text</td><td>—</td><td>Replaces “Luma PDF” in the toolbar.</td></tr>
+            <tr><td><code>brandUrl</code></td><td>URL</td><td>—</td><td>Where the brand name points (http/https only).</td></tr>
+            <tr><td><code>logo</code></td><td>URL</td><td>—</td><td>Square image shown instead of the Luma mark (http/https only).</td></tr>
             <tr><td><code>origin</code></td><td>list</td><td>same origin</td><td>Extra origins allowed to send commands, comma separated.</td></tr>
           </tbody>
         </table>
@@ -1023,6 +1036,20 @@ iframe.contentWindow.postMessage({ type: 'luma:setPage', page: 4 }, 'https://you
             <tr><td><code>toggleSidebar</code></td><td>—</td><td><code>{ sidebar }</code></td></tr>
             <tr><td><code>toggleFullscreen</code></td><td>—</td><td><code>{ fullscreen }</code></td></tr>
             <tr><td><code>getDocumentInfo</code></td><td>—</td><td><code>{ pages, page, title, author, … }</code></td></tr>
+            <tr><td><code>load</code></td><td>—</td><td>Loads a document waiting behind the cover card</td></tr>
+            <tr><td><code>getState</code></td><td>—</td><td><code>{ page, shownPage, shownTotal, range, zoom, mode, theme, accent }</code></td></tr>
+            <tr><td><code>setPageMode</code></td><td><code>{ mode }</code></td><td>Changes the layout</td></tr>
+            <tr><td><code>setBackground</code></td><td><code>{ background }</code></td><td>Reading surface colour</td></tr>
+            <tr><td><code>setAccent</code></td><td><code>{ accent }</code></td><td>Hex colour</td></tr>
+            <tr><td><code>rotate</code></td><td><code>{ degrees }</code></td><td>Rotates the view</td></tr>
+            <tr><td><code>getMatches</code></td><td>—</td><td>Search matches with page numbers</td></tr>
+            <tr><td><code>nextMatch</code> / <code>previousMatch</code></td><td>—</td><td>Steps through matches</td></tr>
+            <tr><td><code>clearSearch</code></td><td>—</td><td>Clears highlights</td></tr>
+            <tr><td><code>getPageText</code></td><td><code>{ page }</code></td><td>Extracted text of one page</td></tr>
+            <tr><td><code>scrollToText</code></td><td><code>{ text }</code></td><td>Scrolls to a phrase and highlights it</td></tr>
+            <tr><td><code>highlightRange</code></td><td><code>{ text }</code></td><td>Highlights a phrase without scrolling</td></tr>
+            <tr><td><code>snapshot</code></td><td><code>{ page }</code></td><td>PNG data URL, rendered sharp on demand</td></tr>
+            <tr><td><code>getAnnotations</code> / <code>clearAnnotations</code></td><td>—</td><td>Reads or clears the marks</td></tr>
             <tr><td><code>setTheme</code></td><td><code>{ theme }</code></td><td><code>{ theme }</code></td></tr>
             <tr><td><code>open</code></td><td><code>{ url }</code></td><td>Loads another PDF in the same frame</td></tr>
           </tbody>
@@ -1045,6 +1072,10 @@ iframe.contentWindow.postMessage({ type: 'luma:setPage', page: 4 }, 'https://you
             <tr><td><code>luma:documentInfo</code></td><td>Document metadata after a <code>getDocumentInfo</code> request</td></tr>
           </tbody>
         </table>
+        <div class="note"><strong>New in v1.11:</strong> <code>luma:poster</code>, <code>luma:loadRequested</code>,
+          <code>luma:selection</code> (the reader selected text), <code>luma:height</code> (with
+          <code>responsive=1</code>) and <code>luma:modeChanged</code>. Responses now carry the request
+          <code>id</code>, so concurrent commands cannot be mixed up.</div>
 
         <h2 id="sdk">Parent-side helper</h2>
         <p><code>js/embed/api.js</code> wraps the protocol if you prefer methods and promises:</p>
@@ -1257,6 +1288,6 @@ assets/narration/*      one audio file per narrated step</code></pre>
 <footer data-shell="footer"></footer>
 <div class="toast-host" aria-live="polite"></div>
 
-<script type="module" src="js/pages/docs.js?v=1.10.1"></script>
+<script type="module" src="js/pages/docs.js?v=1.11.0"></script>
 </body>
 </html>

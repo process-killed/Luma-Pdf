@@ -773,31 +773,42 @@ Nothing large ever goes into `localStorage` — that is reserved for a handful o
 
 ## 🔌 Embedding & JavaScript API
 
+One iframe, no SDK, no key. **40 URL parameters** and a request/response API.
+
 ```html
-<iframe src="embed.html?file=https://example.com/report.pdf&theme=dark&page=3"
+<iframe src="embed.html?file=https://example.com/report.pdf&accent=%23e11d48&brand=Acme&responsive=1"
         width="100%" height="640" style="border:0;border-radius:12px"
-        title="Report"></iframe>
+        loading="lazy" title="Report"></iframe>
 ```
+
+| Feature | Parameter |
+| --- | --- |
+| **Cover card** — nothing downloads until the reader clicks | `poster=1&title=Annual%20report` |
+| **Page range** — preview five pages of a paid document | `pages=1-5` |
+| **Your brand** | `accent=#e11d48&brand=Acme&brandUrl=…&logo=…` |
+| **Watermark** | `watermark=Sample&watermarkPos=tiled&watermarkOpacity=0.3` |
+| **Responsive height** — the iframe fits the page | `responsive=1` |
+| **Shareable page** — the URL remembers where you are | `sync=1` |
+| **Locked to your site** — only your origin may command it | `parent=https://your-site.example` |
 
 ```js
-const frame = document.querySelector('iframe');
+import { createLumaBridge } from './js/embed/api.js';
 
-// ask the viewer for its state
-frame.contentWindow.postMessage({ type: 'luma:get-state' }, 'https://your-site.example');
+const luma = createLumaBridge(document.querySelector('iframe'), { origin: 'https://your-site.example' });
 
-// jump somewhere
-frame.contentWindow.postMessage({ type: 'luma:go-to', page: 12 }, 'https://your-site.example');
+luma.on('luma:selection', ({ text, page }) => { quote.value = text; });   // "quote this"
+luma.on('luma:height', ({ height }) => { frame.height = height; });      // responsive
+luma.on('luma:pageChanged', ({ shownPage, shownTotal }) => setProgress(shownPage / shownTotal));
 
-// listen
-window.addEventListener('message', (e) => {
-  if (e.data?.type === 'luma:state') console.log(e.data.page, e.data.zoom);
-});
+await luma.setPage(4);
+const shot = await luma.snapshot(4);          // { dataUrl, width, height } — sharp, on demand
+const text = await luma.getPageText(4);       // extracted text
+await luma.scrollToText('indemnity clause');  // scrolls and highlights the phrase
 ```
 
-The embed surface accepts **26 URL parameters** (theme, layout, page, zoom, toolbar toggles,
-annotations, download, print, search…) and answers with a documented message protocol. Origin checks
-are strict: a message from an unknown origin is ignored. See **[`docs/EMBEDDING.md`](docs/EMBEDDING.md)**
-and **[`docs/API.md`](docs/API.md)**.
+Commands carry an `id`; replies echo it, so concurrent calls cannot be crossed. Every call
+returns a promise that rejects with a readable message if the embed does not answer.
+Full reference: **[`docs/EMBEDDING.md`](docs/EMBEDDING.md)** · **[`docs/API.md`](docs/API.md)**.
 
 ---
 

@@ -1,83 +1,259 @@
 # Embedding Luma PDF
 
-The embed endpoint is `embed.html`. It renders one PDF, driven entirely by URL parameters, inside an iframe.
-
-## Minimal embed
+One iframe, no SDK, no API key. The embed is a chrome-light viewer driven by URL
+parameters and controlled from the parent page with `postMessage`.
 
 ```html
-<iframe
-  src="https://your-domain.example/embed.html?file=https://your-domain.example/report.pdf"
-  width="100%" height="700" style="border:0"
-  loading="lazy" allowfullscreen title="Luma PDF Viewer"
-></iframe>
+<iframe src="embed.html?file=https://example.com/report.pdf"
+        width="100%" height="700" style="border:0"
+        loading="lazy" allowfullscreen title="Report"></iframe>
 ```
+
+The PDF must be reachable from the visitor's browser and served with CORS headers —
+Luma ships no proxy and will tell you plainly when a server blocks the read.
+
+---
 
 ## Parameters
 
-| Parameter | Type | Default | Description |
+Everything is optional except `file`. Unknown parameters are ignored; invalid values fall
+back to a default and are reported in the console.
+
+### Source and loading
+
+| Parameter | Values | Default | What it does |
 | --- | --- | --- | --- |
-| `file` | URL | — | PDF address (absolute, or relative to the embed page). Required. |
-| `page` | int | 1 | Page to open. |
-| `zoom` | enum/int | `page-width` | `page-width`, `page-fit`, `actual`, or 25–500. |
-| `fit` | enum | — | `width`, `page`, `auto`. Alias for zoom fitting. |
-| `toolbar` | bool | 1 | Show the control bar. |
-| `sidebar` | bool | 0 | Show thumbnails/outline. |
-| `navigation` | bool | 1 | Page navigation controls. |
-| `search` | bool | 1 | In-document search. |
-| `download` | bool | 1 | Download button. |
-| `print` | bool | 1 | Print button. |
-| `fullscreen` | bool | 1 | Fullscreen button. |
-| `controls` | enum | `auto` | `auto`, `always`, `never`. |
-| `mobileToolbar` | bool | 1 | Compact bottom bar on phones. |
-| `theme` | enum | `auto` | `light`, `dark`, `auto`. |
-| `background` | enum | `light` | `light`, `dark`, `sepia`, `slate`, `paper`. |
-| `pageMode` | enum | `vertical` | `single`, `vertical`, `horizontal`, `spread`, `book`. |
-| `scroll` | enum | — | `vertical` / `horizontal` shortcut. |
-| `spread` | bool | 0 | Two-page spread shortcut. |
-| `direction` | enum | `ltr` | `ltr` / `rtl`. |
-| `language` | string | `en` | Sets `<html lang>` for assistive tech. |
-| `annotations` | bool | 0 | Enable annotation tools. |
-| `outline` | bool | 0 | Outline tab in the sidebar. |
-| `readonly` | bool | 0 | Disables download, print and annotations. |
-| `minimal` | bool | 0 | Compact chrome, no sidebar/print. |
-| `hideLogo` | bool | 0 | Hide the Luma PDF mark. |
-| `watermark` | string | — | Faint overlay text. |
-| `origin` | list | same origin | Extra origins allowed to send commands. |
+| `file` | absolute URL | — | The PDF to display (required) |
+| `poster` / `lazy` | `0` `1` | `0` | Show a cover card with an **Open document** button instead of downloading immediately |
+| `title` | text | file name | Title on the cover card and in the toolbar |
+| `posterText` | text | — | One line under the cover title |
 
-Booleans accept `1/0`, `true/false`, `yes/no`, `on/off`, `show/hide`.
+`poster` is the feature that makes a page with several embeds feel fast: nothing is
+downloaded until the reader asks for it, and the card shows the file size (from a `HEAD`
+request) so the click is informed.
 
-Unknown parameters are ignored. Invalid values fall back to the default and are reported on the console — they never break the frame.
+### Navigation
+
+| Parameter | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `page` | 1…n | `1` | Page to open on load |
+| `zoom` | `page-width` `page-fit` `actual` `50`…`500` | `page-width` | Initial zoom |
+| `fit` | `width` `page` `auto` | `auto` | Alias for the fit behaviour |
+| `pages` | `3-7`, `1,4,9-12` | whole document | Restrict the embed to a page range |
+
+With `pages`, navigation is clamped to the range, the counter shows **relative** numbers
+("2 / 5"), and scrolling past the end snaps back to the edge of the range. Useful for a
+preview of a paid document.
+
+### Chrome
+
+| Parameter | Default | What it does |
+| --- | --- | --- |
+| `toolbar` | `1` | The viewer toolbar |
+| `sidebar` | `0` | Thumbnails + outline panel |
+| `navigation` | `1` | Page controls |
+| `search` | `1` | In-document search |
+| `download` `print` `fullscreen` | `1` | The three action buttons |
+| `controls` | `auto` | `auto` / `always` / `never` on touch |
+| `mobileToolbar` | `1` | Compact bottom bar on phones |
+| `minimal` | `0` | Strip secondary controls |
+| `hideLogo` | `0` | Hide the Luma mark |
+
+### Appearance
+
+| Parameter | Values | What it does |
+| --- | --- | --- |
+| `theme` | `light` `dark` `auto` | Chrome theme |
+| `background` | `light` `dark` `sepia` `slate` `paper` | Reading surface behind pages |
+| `pageMode` | `vertical` `single` `horizontal` `spread` `book` | Page layout |
+| `scroll` | `vertical` `horizontal` | Shortcut for the axis |
+| `spread` | `0` `1` | Shortcut for two-page display |
+| `direction` | `ltr` `rtl` | Reading direction |
+| `language` | BCP-47-ish tag | `lang` attribute |
+
+### Branding
+
+| Parameter | Values | What it does |
+| --- | --- | --- |
+| `accent` | `#rgb` or `#rrggbb` | Recolours active buttons, the progress bar and highlights |
+| `brand` | ≤40 chars | Replaces “Luma PDF” in the toolbar |
+| `brandUrl` | http(s) URL | Where the brand name points |
+| `logo` | http(s) URL | Square image shown instead of the Luma mark |
+| `watermark` | ≤120 chars | Faint text over the pages |
+| `watermarkOpacity` | `0.05`–`0.6` | How strong it is |
+| `watermarkPos` | `diagonal` `tiled` `corner` | Layout of the mark |
+
+Only hex colours and http(s) URLs are accepted; anything else is dropped before it reaches
+the DOM or CSS.
+
+### Integration
+
+| Parameter | Default | What it does |
+| --- | --- | --- |
+| `responsive` | `0` | Post `luma:height` so the host can size the iframe |
+| `sync` | `0` | Write `#page=N` to the URL so the current page can be shared |
+| `parent` | — | Origin allowed to command the viewer (`https://example.com`) |
+| `origin` / `allowOrigins` | — | Comma-separated allowlist (older form) |
+
+`parent` is the friendlier single-origin form. A message from an origin that is not allowed
+is ignored — the embed is not scriptable by strangers.
+
+### Features
+
+| Parameter | Default | What it does |
+| --- | --- | --- |
+| `annotations` | `0` | Annotation tools in the embed |
+| `outline` | `0` | Outline tab in the sidebar |
+| `readonly` | `0` | Disable annotations, download and print |
+| `minimal` | `0` | Reduce the chrome |
+
+---
 
 ## Presets
 
-The generator ships seven presets: Minimal, Professional, Reading, Dark, Mobile, Documentation, Presentation. They are defined in `js/config.js` (`EMBED_PRESETS`) so you can add your own.
+The generator ships ready-made configurations:
+
+| Preset | What it is |
+| --- | --- |
+| `minimal` | Bare viewer |
+| `professional` | Full toolbar + sidebar |
+| `reading` | Paper background, no download |
+| `dark` | Dark theme and dark reading surface |
+| `mobile` | Bottom bar, no print/download |
+| `docs` | Sidebar + outline, no download |
+| `presentation` | No chrome, one page at a time, fit page |
+| `preview` | Cover card, single page, "Preview" watermark |
+| `branded` | Accent colour, your brand name, no Luma mark |
+| `tour` | Annotations, responsive height, URL sync |
+
+---
+
+## Events
+
+The embed posts these to `window.parent`:
+
+| Event | Detail |
+| --- | --- |
+| `luma:ready` | `{ version, config }` — sent before the PDF loads, so you can queue commands |
+| `luma:poster` | `{ title, file }` — the cover is showing |
+| `luma:loadRequested` | `{ file }` — the reader pressed **Open document** |
+| `luma:loaded` | `{ pages, shown, range, title, author, … }` |
+| `luma:pageChanged` | `{ page, total, shownPage, shownTotal, range }` |
+| `luma:zoomChanged` | `{ percent, scale }` |
+| `luma:searchCompleted` | `{ term, matches, page }` |
+| `luma:selection` | `{ text, page }` — the reader selected text |
+| `luma:height` | `{ height, width }` — only with `responsive=1` |
+| `luma:annotationChanged` | `{ count }` |
+| `luma:fullscreenChanged` | `{ fullscreen }` |
+| `luma:documentInfo` | Title, author, producer, page count |
+| `luma:error` | `{ code, message }` |
+
+---
+
+## Commands
+
+Send `{ type: 'luma', command, payload, id }`. The reply is
+`{ type: 'luma:response', command, id, ok, result | error }`.
+
+| Command | Payload | Result |
+| --- | --- | --- |
+| `load` | — | Loads a document that was waiting behind the cover |
+| `getState` | — | Page, shown page, zoom, mode, theme, accent, counts |
+| `setPage` | `{ page }` | Jumps to a page (relative when a range is active) |
+| `setPageMode` | `{ mode }` | `vertical` `single` `horizontal` `spread` `book` |
+| `setZoom` | `{ zoom }` | Zoom percent or fit keyword |
+| `nextPage` / `previousPage` | — | Steps inside the range |
+| `rotate` | `{ degrees }` | Rotates the view |
+| `setTheme` | `{ theme }` | `light` `dark` `auto` |
+| `setBackground` | `{ background }` | Reading surface |
+| `setAccent` | `{ accent }` | Hex colour |
+| `searchText` | `{ text }` | Starts a search |
+| `getMatches` | — | Matches with page numbers |
+| `nextMatch` / `previousMatch` | — | Steps through matches |
+| `clearSearch` | — | Clears highlights |
+| `getPageText` | `{ page }` | Extracted text of one page |
+| `scrollToText` | `{ text }` | Scrolls to the phrase and highlights it |
+| `highlightRange` | `{ text }` | Highlights without scrolling |
+| `snapshot` | `{ page }` | PNG data URL of a page, rendered sharp on demand |
+| `getAnnotations` | — | Items with type, page and geometry |
+| `clearAnnotations` | — | Removes every mark |
+| `print` / `download` | — | Chrome actions |
+| `toggleSidebar` / `toggleFullscreen` | — | Chrome actions |
+| `getDocumentInfo` | — | Metadata |
+| `open` | `{ url }` | Replaces the document |
+
+---
+
+## Parent-side bridge
+
+```js
+import { createLumaBridge } from './js/embed/api.js';
+
+const luma = createLumaBridge(document.querySelector('iframe'), {
+  origin: 'https://your-site.example'
+});
+
+luma.on('luma:pageChanged', ({ shownPage, shownTotal }) => {
+  console.log(`page ${shownPage} of ${shownTotal}`);
+});
+
+luma.on('luma:selection', ({ text, page }) => {
+  quoteBox.value = text;            // "quote this passage"
+});
+
+luma.on('luma:height', ({ height }) => {
+  frame.style.height = `${height}px`;   // responsive embed
+});
+
+await luma.getState();              // { page, zoom, mode, … }
+await luma.setPage(4);
+const shot = await luma.snapshot(4);   // { dataUrl, width, height }
+```
+
+Every method returns a promise that rejects with a readable message if the embed does not
+answer within the timeout.
+
+---
 
 ## Recipes
 
-**Blogger / WordPress (Custom HTML block)**
+### A cover that loads on click (fast pages)
 
 ```html
-<iframe src="https://your-domain.example/embed.html?file=/files/report.pdf"
-        width="100%" height="640" style="border:0"></iframe>
+<iframe src="embed.html?file=/report.pdf&poster=1&title=Annual%20report&posterText=38%20pages"
+        width="100%" height="480" style="border:0" loading="lazy"></iframe>
 ```
 
-**GitHub Pages** — keep the PDF beside the app and use a relative path (`?file=/docs/report.pdf`). Same-origin reads need no CORS.
+### Preview the first five pages of a paid document
 
-**Responsive container**
-
-```html
-<div style="position:relative;padding-top:min(75vh,720px)">
-  <iframe src="/embed.html?file=/report.pdf"
-          style="position:absolute;inset:0;width:100%;height:100%;border:0"
-          loading="lazy" allowfullscreen title="Report"></iframe>
-</div>
+```
+embed.html?file=/sample.pdf&pages=1-5&watermark=Sample&watermarkPos=tiled&download=0&print=0
 ```
 
-## Troubleshooting
+### Match your brand
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| "The PDF could not be loaded" | Missing CORS headers | See [CORS.md](CORS.md) |
-| Blank frame | `file` missing or not a permitted URL | Use an absolute http(s) URL |
-| Commands ignored | Parent origin not allowed | Add `&origin=https://your-site` or stay same-origin |
-| Download button does nothing | `readonly=1` or CORS on fetch | Remove `readonly`, or allow CORS |
+```
+embed.html?file=/menu.pdf&accent=%23e11d48&brand=Acme&brandUrl=https://acme.example&logo=https://acme.example/logo.png&hideLogo=1
+```
+
+### A quote button that reads the selection
+
+```js
+luma.on('luma:selection', ({ text }) => { document.querySelector('#quote').value = text; });
+```
+
+### An iframe that is always exactly as tall as the page
+
+```js
+luma.on('luma:height', ({ height }) => { frame.height = height; });
+// and add &responsive=1 to the URL
+```
+
+---
+
+## Security
+
+* Messages from origins other than the parent (or the `parent`/`allowOrigins` list) are ignored.
+* Payloads are flattened to primitives and validated per command; nothing is evaluated.
+* `file`, `logo`, `brandUrl` and `open` accept only `http(s)`; `accent` accepts only hex.
+* The embed never writes to the parent page — it only posts messages.

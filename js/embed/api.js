@@ -22,23 +22,28 @@ export function createLumaBridge(iframe, { origin = location.origin, timeout = 8
       const set = listeners.get(data.type);
       if (set) set.forEach((fn) => { try { fn(data.detail || {}); } catch (e) { console.error(e); } });
     }
-    if (data.type === 'luma:response' && pending.has(data.command)) {
-      const { resolve, reject, timer } = pending.get(data.command);
-      clearTimeout(timer);
-      pending.delete(data.command);
-      if (data.ok) resolve(data.result);
-      else reject(new Error(data.error || 'Command failed'));
+    if (data.type === 'luma:response') {
+      const key = data.id != null && pending.has(data.id) ? data.id : data.command;
+      if (pending.has(key)) {
+        const { resolve, reject, timer } = pending.get(key);
+        clearTimeout(timer);
+        pending.delete(key);
+        if (data.ok) resolve(data.result);
+        else reject(new Error(data.error || 'Command failed'));
+      }
     }
   };
   window.addEventListener('message', onMessage);
 
+  let counter = 0;
   const send = (command, payload) => new Promise((resolve, reject) => {
+    const id = `${command}-${++counter}`;
     const timer = setTimeout(() => {
-      pending.delete(command);
+      pending.delete(id);
       reject(new Error(`Luma PDF did not answer "${command}". Is the embed loaded?`));
     }, timeout);
-    pending.set(command, { resolve, reject, timer });
-    iframe.contentWindow?.postMessage({ type: 'luma', command, payload }, origin);
+    pending.set(id, { resolve, reject, timer, command });
+    iframe.contentWindow?.postMessage({ type: 'luma', command, payload, id }, origin);
   });
 
   const api = {
@@ -58,7 +63,23 @@ export function createLumaBridge(iframe, { origin = location.origin, timeout = 8
       pending.clear();
     },
     open(url) { return send('open', { url }); },
+    load() { return send('load'); },
+    getState() { return send('getState'); },
     setPage(n) { return send('setPage', { page: n }); },
+    setPageMode(mode) { return send('setPageMode', { mode }); },
+    rotate(degrees = 90) { return send('rotate', { degrees }); },
+    setBackground(background) { return send('setBackground', { background }); },
+    setAccent(accent) { return send('setAccent', { accent }); },
+    getMatches() { return send('getMatches'); },
+    clearSearch() { return send('clearSearch'); },
+    nextMatch() { return send('nextMatch'); },
+    previousMatch() { return send('previousMatch'); },
+    getPageText(page) { return send('getPageText', { page }); },
+    scrollToText(text) { return send('scrollToText', { text }); },
+    highlightRange(text) { return send('highlightRange', { text }); },
+    snapshot(page) { return send('snapshot', page ? { page } : null); },
+    getAnnotations() { return send('getAnnotations'); },
+    clearAnnotations() { return send('clearAnnotations'); },
     setZoom(z) { return send('setZoom', { zoom: z }); },
     nextPage() { return send('nextPage'); },
     previousPage() { return send('previousPage'); },

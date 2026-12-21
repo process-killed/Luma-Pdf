@@ -33,7 +33,20 @@ export const EMBED_DEFAULTS = {
   readonly: false,
   minimal: false,
   hideLogo: false,
-  watermark: ''
+  watermark: '',
+  watermarkOpacity: 0.22,
+  watermarkPos: 'diagonal',
+  poster: false,
+  title: '',
+  posterText: '',
+  pages: '',
+  responsive: false,
+  parent: '',
+  sync: false,
+  accent: '',
+  brand: '',
+  brandUrl: '',
+  logo: ''
 };
 
 function asBool(value, fallback) {
@@ -54,6 +67,49 @@ function asInt(value, fallback, min = 1, max = 100000) {
   const n = Number.parseInt(String(value ?? ''), 10);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+/** Only hex colours reach CSS. */
+function asColour(value) {
+  const v = String(value || '').trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : '';
+}
+
+/** http(s) or a relative path — never javascript:, data: or anything else. */
+function safeLink(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(String(value), location.href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.href;
+  } catch { return ''; }
+}
+
+/** "3-7", "1,4,9-12" → sorted absolute page numbers (max 500). */
+export function parsePageRange(value, pageCount = 0) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const pages = new Set();
+  for (const part of raw.split(',')) {
+    const chunk = part.trim();
+    if (!chunk) continue;
+    const m = /^(\d+)\s*-\s*(\d+)$/.exec(chunk);
+    if (m) {
+      let a = Number(m[1]);
+      let b = Number(m[2]);
+      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+      if (a > b) [a, b] = [b, a];
+      a = Math.max(1, a); b = Math.min(100000, b);
+      for (let p = a; p <= b && pages.size < 500; p++) pages.add(p);
+    } else if (/^\d+$/.test(chunk)) {
+      const p = Number(chunk);
+      if (p >= 1 && p <= 100000) pages.add(p);
+    }
+  }
+  if (!pages.size) return null;
+  let list = [...pages].sort((a, b) => a - b);
+  if (pageCount) list = list.filter((p) => p <= pageCount);
+  return list.length ? list : null;
 }
 
 function safeFile(value) {
@@ -123,6 +179,35 @@ export function parseEmbedConfig(params) {
   cfg.minimal = asBool(params.get('minimal'), cfg.minimal);
   cfg.hideLogo = asBool(params.get('hideLogo'), cfg.hideLogo);
   cfg.watermark = String(params.get('watermark') || '').slice(0, 120);
+  cfg.watermarkOpacity = Math.min(0.6, Math.max(0.05, Number(params.get('watermarkOpacity')) || cfg.watermarkOpacity));
+  cfg.watermarkPos = asEnum(params.get('watermarkPos'), ['diagonal', 'tiled', 'corner'], cfg.watermarkPos);
+
+  cfg.poster = asBool(params.get('poster'), cfg.poster) || asBool(params.get('lazy'), false);
+  cfg.title = String(params.get('title') || '').slice(0, 120);
+  cfg.posterText = String(params.get('posterText') || '').slice(0, 160);
+  cfg.responsive = asBool(params.get('responsive'), cfg.responsive);
+  cfg.sync = asBool(params.get('sync'), cfg.sync);
+
+  cfg.pages = String(params.get('pages') || '').slice(0, 400);
+  if (cfg.pages && !parsePageRange(cfg.pages)) {
+    warnings.push(`The "pages" value "${cfg.pages}" is not a page range — showing the whole document.`);
+    cfg.pages = '';
+  }
+
+  cfg.accent = asColour(params.get('accent'));
+  if (params.get('accent') && !cfg.accent) warnings.push('The "accent" value must be a hex colour like #6d4aff.');
+  cfg.brand = String(params.get('brand') || '').slice(0, 40);
+  cfg.brandUrl = safeLink(params.get('brandUrl'));
+  cfg.logo = safeLink(params.get('logo'));
+
+  const parent = String(params.get('parent') || '').trim();
+  if (parent) {
+    try {
+      const url = new URL(parent);
+      cfg.parent = (url.protocol === 'https:' || url.protocol === 'http:') ? url.origin : '';
+    } catch { cfg.parent = ''; }
+    if (!cfg.parent) warnings.push('The "parent" value must be an origin such as https://example.com.');
+  }
 
   if (cfg.readonly) {
     cfg.download = false;
@@ -146,6 +231,7 @@ export function serializeEmbedConfig(cfg, { file = '' } = {}) {
     if (key === 'file') continue;
     if (value === undefined || value === null || value === '' || value === defaults[key]) continue;
     if (key === 'page' && value === 1) continue;
+    if (key === 'watermarkOpacity' && Number(value) === defaults.watermarkOpacity) continue;
     params.set(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
   }
   return params;

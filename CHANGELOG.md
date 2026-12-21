@@ -1,5 +1,67 @@
 # Changelog
 
+## v1.11.0 — a much more capable embed
+
+The embed endpoint grew from "show a PDF" into a small integration surface: it can wait for
+consent, show only part of a document, wear your brand, tell the host page how tall it is,
+and answer questions about what it is showing.
+
+### New URL parameters
+
+| Parameter | What it does |
+| --- | --- |
+| `poster` / `lazy` | Cover card with an **Open document** button — nothing downloads until the reader asks |
+| `title`, `posterText` | Cover title and subtitle |
+| `pages=3-7` / `1,4,9-12` | Restrict the embed to a page range; navigation clamps and the counter shows relative numbers |
+| `accent=#e11d48` | Recolours active controls, the progress bar and highlights |
+| `brand`, `brandUrl`, `logo` | Your name, link and logo instead of the Luma mark |
+| `watermarkOpacity`, `watermarkPos` | Control the watermark: `diagonal`, `tiled` or `corner` |
+| `responsive=1` | Posts `luma:height` so the host can size the iframe exactly |
+| `sync=1` | Writes `#page=N` to the URL so a page can be shared |
+| `parent=https://site.example` | Only that origin may command the viewer |
+
+Only hex colours and `http(s)` URLs are accepted; anything else is dropped before it reaches
+the DOM or CSS.
+
+### API v2
+
+* Requests carry an `id` and responses echo it, so concurrent commands can no longer be mixed up.
+* New commands: `load`, `getState`, `setPageMode`, `rotate`, `setBackground`, `setAccent`,
+  `getMatches`, `nextMatch`, `previousMatch`, `clearSearch`, `getPageText`, `scrollToText`,
+  `highlightRange`, `snapshot`, `getAnnotations`, `clearAnnotations`.
+* `snapshot` renders the requested page sharp on demand (it holds the "keep the current page
+  sharp" policy while it works) and returns a PNG data URL.
+* New events: `luma:poster`, `luma:loadRequested`, `luma:selection`, `luma:height`,
+  `luma:modeChanged`.
+
+### Generator
+
+* Every new parameter has a control, grouped under **Loading**, **Integration** and
+  **Branding**.
+* The accent has a colour picker with a hex field and a reset.
+* Three new presets: **Preview cover**, **Branded**, **Guided tour**.
+
+### Fixed while building this
+
+* `loadDocument` declared a local `shownPages` that shadowed the helper of the same name, so a
+  ranged embed failed with "shownPages is not a function".
+* Page counters showed absolute numbers in a ranged embed; they now show the relative position
+  ("2 / 5") and the document subtitle says how many pages are included.
+* A custom `brand` was ignored when `hideLogo=1`; the brand element is now created whenever a
+  brand is set.
+
+### Verified
+
+* Poster: nothing loads until **Open document**; the file size comes from a `HEAD` request.
+* Range `pages=3-5&page=4`: opens at "2 / 3", four "next" clicks clamp at "3 / 3".
+* Branding: `accent` applies (`#e11d48`), brand text renders, tiled watermark draws 9 marks at
+  30 %.
+* API: `getState`, `setPage`, `getPageText` (1,722 chars), `search` (216 matches),
+  `snapshot` (765 px wide PNG), `scrollToText`, `setPageMode`, `setAccent`,
+  `getDocumentInfo`, `getAnnotations` — all answered; `luma:height` reported 406 then 1177 px.
+* Six legacy parameter combinations still behave exactly as before.
+
+
 ## v1.10.1 — a proper README
 
 Documentation-only release, plus one small UX fix found while shooting the screenshots.
