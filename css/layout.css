@@ -19,6 +19,12 @@
 .brand-mark { width: 28px; height: 28px; flex: none; }
 .brand-sub { font-size: var(--fs-2xs); font-weight: 550; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; padding: 2px 5px; border: 1px solid var(--surface-border); border-radius: var(--r-xs); }
 .nav { display: flex; align-items: center; gap: 2px; }
+/* The hamburger is for narrow screens only — on desktop the nav is visible. */
+.nav-mobile-toggle { display: none; }
+@media (max-width: 1024px) {
+  .nav { display: none; }
+  .nav-mobile-toggle { display: inline-flex; }
+}
 .nav a {
   padding: 7px 11px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary);
   border-radius: var(--r-sm); transition: background var(--dur-2), color var(--dur-2);

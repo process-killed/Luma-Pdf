@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.12.0 — docs worth reading, and a UI that holds up on every screen
+
+### Developer docs
+
+The documentation page grew from 18 sections to **27**, with a filter box, scroll-spy, and:
+
+* **Architecture** — a hand-drawn SVG layer diagram plus the four steps of a page render.
+* **Project map** — every folder, what it is responsible for, and its key exports.
+* **Cover & page ranges** — the new embed behaviour, including how relative page numbers work.
+* **Branding** — accent, brand, logo and watermark, with the accepted values.
+* **Viewer internals** — the `window.LumaPDF` surface and the viewer's event names.
+* **Data model** — the seven IndexedDB stores and their keys.
+* **Adding a tool** — the full contract with a working example.
+* **Theming tokens** — colour, type, space, radius and motion, plus how to add a theme.
+* **Keyboard map** — every shortcut in one table.
+* **Troubleshooting** — seven accordions for the questions that actually come up.
+* **Release highlights** — the version timeline.
+
+### Fixed for real screens
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Header overflowed between 768 and 1024 px | The nav was only hidden below 640 px while the hamburger was always visible | Nav hides at ≤1024 px, hamburger only shows there |
+| Hamburger visible on desktop | No display rule existed at all | `.nav-mobile-toggle { display: none }` by default |
+| Footer links and preset chips were 26–27 px tall on touch | No touch sizing | 32 px minimum on touch and narrow screens |
+| Jumping 40 pages took ~1.5 s of scrolling | `goToPage` always animated | Jumps longer than three viewports are instant |
+
+### Verified
+
+An automated audit across **ten viewport widths** (320 → 1920) and twelve pages: no horizontal
+overflow anywhere, no console errors, and the only remaining "small targets" are inline links inside
+paragraphs, which WCAG explicitly exempts.
+
+Viewer stress test — 15 scenarios: rapid zoom ×8, all five layouts, rotate ×4, search + navigate,
+resize during use, jump to end, jump to start — **0 failures**, 0 console errors.
+
+
 ## v1.11.0 — a much more capable embed
 
 The embed endpoint grew from "show a PDF" into a small integration surface: it can wait for

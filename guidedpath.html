@@ -546,6 +546,21 @@ body.join-gate-open { overflow: hidden; }
   .join-gate, .join-gate-card { transition: none; }
 }
 
+/* Developer docs: figures, section filter and FAQ accordions */
+.docs-figure { margin: var(--sp-5) 0 var(--sp-6); }
+.docs-figure svg { width: 100%; height: auto; border-radius: var(--r-lg); border: 1px solid var(--surface-border); background: var(--bg-elevated); color: var(--text); }
+.docs-figure figcaption { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-muted); text-align: center; }
+.docs-search { display: block; margin-bottom: 10px; }
+.docs-search .input { width: 100%; height: 32px; }
+.docs-nav a[hidden] { display: none; }
+.faq { border: 1px solid var(--surface-border); border-radius: var(--r-md); padding: 0 14px; margin: 10px 0; background: var(--bg-elevated); }
+.faq summary { cursor: pointer; padding: 12px 28px 12px 0; font-weight: 600; font-size: var(--fs-sm); list-style: none; display: block; position: relative; }
+.faq summary code { font-size: .95em; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-weight: 400; font-size: 16px; }
+.faq[open] summary::after { content: "−"; }
+.faq p { margin: 0 0 14px; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.65; }
+
 /* css/layout.css */
 /* App shell */
 .app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
@@ -568,6 +583,12 @@ body.join-gate-open { overflow: hidden; }
 .brand-mark { width: 28px; height: 28px; flex: none; }
 .brand-sub { font-size: var(--fs-2xs); font-weight: 550; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; padding: 2px 5px; border: 1px solid var(--surface-border); border-radius: var(--r-xs); }
 .nav { display: flex; align-items: center; gap: 2px; }
+/* The hamburger is for narrow screens only — on desktop the nav is visible. */
+.nav-mobile-toggle { display: none; }
+@media (max-width: 1024px) {
+  .nav { display: none; }
+  .nav-mobile-toggle { display: inline-flex; }
+}
 .nav a {
   padding: 7px 11px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary);
   border-radius: var(--r-sm); transition: background var(--dur-2), color var(--dur-2);
@@ -1227,6 +1248,13 @@ body.gp-playing .viewer-app { padding: 0; }
   }
 }
 
+/* Touch comfort: footer links and preset chips get a full-size target. */
+@media (hover: none), (max-width: 900px) {
+  .footer-col a { min-height: 32px; display: flex; align-items: center; }
+  .chip { min-height: 32px; padding: 0 12px; }
+  .footer-social a { min-height: 32px; display: inline-flex; align-items: center; }
+}
+
 </style>
 <!-- critical-css:end -->
 </head>
@@ -1296,6 +1324,6 @@ body.gp-playing .viewer-app { padding: 0; }
 <div data-shell="footer"></div>
 <div class="toast-host" id="toast-host" role="region" aria-live="polite" aria-label="Notifications"></div>
 
-<script type="module" src="js/pages/guidedpath.js?v=1.11.0"></script>
+<script type="module" src="js/pages/guidedpath.js?v=1.12.0"></script>
 </body>
 </html>

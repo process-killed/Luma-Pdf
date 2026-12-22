@@ -202,3 +202,11 @@
     box-shadow: var(--shadow-lg); z-index: 60;
   }
 }
+
+
+/* Touch comfort: footer links and preset chips get a full-size target. */
+@media (hover: none), (max-width: 900px) {
+  .footer-col a { min-height: 32px; display: flex; align-items: center; }
+  .chip { min-height: 32px; padding: 0 12px; }
+  .footer-social a { min-height: 32px; display: inline-flex; align-items: center; }
+}

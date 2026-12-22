@@ -34,3 +34,25 @@ if (sections.length) {
     if (target) setTimeout(() => target.scrollIntoView({ block: 'start' }), 60);
   }
 }
+
+/* Filter the section list — handy once the page has 25 sections. */
+const filter = document.getElementById('docs-filter');
+if (filter) {
+  const rows = Array.from(document.querySelectorAll('.docs-nav a[href^="#"]'));
+  const groups = Array.from(document.querySelectorAll('.docs-nav .docs-group'));
+  filter.addEventListener('input', () => {
+    const q = filter.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach((a) => {
+      const hit = !q || a.textContent.toLowerCase().includes(q) || (a.getAttribute('href') || '').includes(q);
+      a.hidden = !hit;
+      if (hit) shown++;
+    });
+    groups.forEach((g) => { g.hidden = !!q; });
+    if (q && shown === 0) filter.setAttribute('aria-label', 'No sections match');
+    else filter.removeAttribute('aria-label');
+  });
+  filter.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { filter.value = ''; filter.dispatchEvent(new Event('input')); filter.blur(); }
+  });
+}

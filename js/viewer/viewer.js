@@ -713,11 +713,15 @@ export class Viewer {
       this.ensureMetrics();
       const m = this.metrics[target - 1];
       if (m) {
-        if (this.mode === 'horizontal') {
-          this.workspace.scrollTo({ left: Math.max(0, m.left - 24), behavior: smooth ? 'smooth' : 'auto' });
-        } else {
-          this.workspace.scrollTo({ top: Math.max(0, m.top - 14), behavior: smooth ? 'smooth' : 'auto' });
-        }
+        // Animating a long jump means scrolling through every page in between: slow, and
+        // it churns the render queue for seconds. Only short hops are animated.
+        const horizontal = this.mode === 'horizontal';
+        const from = horizontal ? this.workspace.scrollLeft : this.workspace.scrollTop;
+        const to = Math.max(0, (horizontal ? m.left - 24 : m.top - 14));
+        const far = Math.abs(to - from) > this.workspace.clientHeight * 3;
+        const behaviour = smooth && !far ? 'smooth' : 'auto';
+        if (horizontal) this.workspace.scrollTo({ left: to, behavior: behaviour });
+        else this.workspace.scrollTo({ top: to, behavior: behaviour });
       }
       this.renderVisible(true);
     }

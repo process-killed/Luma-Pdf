@@ -548,6 +548,21 @@ body.join-gate-open { overflow: hidden; }
   .join-gate, .join-gate-card { transition: none; }
 }
 
+/* Developer docs: figures, section filter and FAQ accordions */
+.docs-figure { margin: var(--sp-5) 0 var(--sp-6); }
+.docs-figure svg { width: 100%; height: auto; border-radius: var(--r-lg); border: 1px solid var(--surface-border); background: var(--bg-elevated); color: var(--text); }
+.docs-figure figcaption { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-muted); text-align: center; }
+.docs-search { display: block; margin-bottom: 10px; }
+.docs-search .input { width: 100%; height: 32px; }
+.docs-nav a[hidden] { display: none; }
+.faq { border: 1px solid var(--surface-border); border-radius: var(--r-md); padding: 0 14px; margin: 10px 0; background: var(--bg-elevated); }
+.faq summary { cursor: pointer; padding: 12px 28px 12px 0; font-weight: 600; font-size: var(--fs-sm); list-style: none; display: block; position: relative; }
+.faq summary code { font-size: .95em; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-weight: 400; font-size: 16px; }
+.faq[open] summary::after { content: "−"; }
+.faq p { margin: 0 0 14px; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.65; }
+
 /* css/layout.css */
 /* App shell */
 .app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
@@ -570,6 +585,12 @@ body.join-gate-open { overflow: hidden; }
 .brand-mark { width: 28px; height: 28px; flex: none; }
 .brand-sub { font-size: var(--fs-2xs); font-weight: 550; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; padding: 2px 5px; border: 1px solid var(--surface-border); border-radius: var(--r-xs); }
 .nav { display: flex; align-items: center; gap: 2px; }
+/* The hamburger is for narrow screens only — on desktop the nav is visible. */
+.nav-mobile-toggle { display: none; }
+@media (max-width: 1024px) {
+  .nav { display: none; }
+  .nav-mobile-toggle { display: inline-flex; }
+}
 .nav a {
   padding: 7px 11px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary);
   border-radius: var(--r-sm); transition: background var(--dur-2), color var(--dur-2);
@@ -874,6 +895,13 @@ body.join-gate-open { overflow: hidden; }
   }
 }
 
+/* Touch comfort: footer links and preset chips get a full-size target. */
+@media (hover: none), (max-width: 900px) {
+  .footer-col a { min-height: 32px; display: flex; align-items: center; }
+  .chip { min-height: 32px; padding: 0 12px; }
+  .footer-social a { min-height: 32px; display: inline-flex; align-items: center; }
+}
+
 </style>
 <!-- critical-css:end -->
 </head>
@@ -893,17 +921,32 @@ body.join-gate-open { overflow: hidden; }
   <div class="container">
     <div class="docs-layout">
       <nav class="docs-nav" aria-label="Documentation sections">
+        <label class="docs-search">
+          <span class="sr-only">Filter sections</span>
+          <input class="input input-sm" id="docs-filter" type="search" placeholder="Filter sections…" autocomplete="off">
+        </label>
         <div class="docs-group">Getting started</div>
         <a href="#overview">Overview</a>
         <a href="#quickstart">Quick start</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#map">Project map</a>
         <div class="docs-group">Embedding</div>
         <a href="#embedding">Embed endpoint</a>
         <a href="#parameters">Parameters</a>
+        <a href="#cover">Cover &amp; page ranges</a>
+        <a href="#branding">Branding</a>
         <a href="#recipes">Platform recipes</a>
         <div class="docs-group">API</div>
         <a href="#api">postMessage API</a>
         <a href="#events">Viewer events</a>
         <a href="#sdk">Parent-side helper</a>
+        <a href="#internals">Viewer internals</a>
+        <a href="#data">Data model</a>
+        <div class="docs-group">Extending</div>
+        <a href="#tools">Adding a tool</a>
+        <a href="#theming">Theming tokens</a>
+        <a href="#keys">Keyboard map</a>
+        <a href="#guidedpath">GuidedPath</a>
         <div class="docs-group">Operations</div>
         <a href="#deployment">Deployment</a>
         <a href="#cors">CORS &amp; remote PDFs</a>
@@ -911,6 +954,8 @@ body.join-gate-open { overflow: hidden; }
         <a href="#performance">Performance</a>
         <a href="#engines">Engines &amp; offline</a>
         <a href="#testing">Testing</a>
+        <a href="#troubleshoot">Troubleshooting</a>
+        <a href="#changelog">Release highlights</a>
         <a href="#limits">Limitations</a>
       </nav>
 
@@ -934,6 +979,92 @@ body.join-gate-open { overflow: hidden; }
   loading="lazy" allowfullscreen title="Luma PDF Viewer"
 &gt;&lt;/iframe&gt;</pre></div>
         <p>Or generate the snippet interactively with the <a href="embed-generator.html">Embed Generator</a>.</p>
+
+        <h2 id="architecture">Architecture</h2>
+        <p>Thirteen static pages share one design system and one set of engines. There is no framework, no
+          bundler and no server — the "backend" is IndexedDB in your own browser.</p>
+
+        <figure class="docs-figure">
+          <svg viewBox="0 0 920 430" role="img" aria-label="Luma PDF architecture: pages on top, shared core, engines, local data">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#6d4aff" stop-opacity=".16"/>
+                <stop offset="1" stop-color="#22b8a6" stop-opacity=".10"/>
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="920" height="430" rx="16" fill="url(#g1)"/>
+            <text x="24" y="34" font-size="13" font-weight="700" fill="currentColor" opacity=".65">PAGES</text>
+            <g font-size="12.5" fill="currentColor">
+              <rect x="24" y="46" width="132" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="90" y="68" text-anchor="middle">index</text>
+              <rect x="164" y="46" width="132" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="230" y="68" text-anchor="middle">viewer</text>
+              <rect x="304" y="46" width="132" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="370" y="68" text-anchor="middle">tools</text>
+              <rect x="444" y="46" width="132" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="510" y="68" text-anchor="middle">guidedpath</text>
+              <rect x="584" y="46" width="132" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="650" y="68" text-anchor="middle">editor</text>
+              <rect x="724" y="46" width="172" height="34" rx="9" fill="currentColor" opacity=".07"/><text x="810" y="68" text-anchor="middle">embed · generator</text>
+            </g>
+
+            <text x="24" y="128" font-size="13" font-weight="700" fill="currentColor" opacity=".65">SHARED CORE</text>
+            <g font-size="12.5" fill="currentColor">
+              <rect x="24" y="140" width="210" height="34" rx="9" fill="currentColor" opacity=".10"/><text x="129" y="162" text-anchor="middle">shell · theme · state</text>
+              <rect x="244" y="140" width="210" height="34" rx="9" fill="currentColor" opacity=".10"/><text x="349" y="162" text-anchor="middle">ui primitives · icons</text>
+              <rect x="464" y="140" width="210" height="34" rx="9" fill="currentColor" opacity=".10"/><text x="569" y="162" text-anchor="middle">storage · history</text>
+              <rect x="684" y="140" width="212" height="34" rx="9" fill="currentColor" opacity=".10"/><text x="790" y="162" text-anchor="middle">performance · pwa</text>
+            </g>
+
+            <text x="24" y="222" font-size="13" font-weight="700" fill="currentColor" opacity=".65">ENGINES</text>
+            <g font-size="12.5" fill="currentColor">
+              <rect x="24" y="234" width="170" height="46" rx="10" fill="currentColor" opacity=".14"/><text x="109" y="254" text-anchor="middle" font-weight="600">PDF.js 3.11</text><text x="109" y="270" text-anchor="middle" opacity=".7" font-size="11">render · text · search</text>
+              <rect x="204" y="234" width="170" height="46" rx="10" fill="currentColor" opacity=".14"/><text x="289" y="254" text-anchor="middle" font-weight="600">pdf-lib 1.17</text><text x="289" y="270" text-anchor="middle" opacity=".7" font-size="11">edit · forms · export</text>
+              <rect x="384" y="234" width="150" height="46" rx="10" fill="currentColor" opacity=".14"/><text x="459" y="254" text-anchor="middle" font-weight="600">qpdf WASM</text><text x="459" y="270" text-anchor="middle" opacity=".7" font-size="11">AES-256</text>
+              <rect x="544" y="234" width="150" height="46" rx="10" fill="currentColor" opacity=".14"/><text x="619" y="254" text-anchor="middle" font-weight="600">Tesseract</text><text x="619" y="270" text-anchor="middle" opacity=".7" font-size="11">OCR</text>
+              <rect x="704" y="234" width="192" height="46" rx="10" fill="currentColor" opacity=".14"/><text x="800" y="254" text-anchor="middle" font-weight="600">Web Audio</text><text x="800" y="270" text-anchor="middle" opacity=".7" font-size="11">26 audio tools</text>
+            </g>
+
+            <text x="24" y="320" font-size="13" font-weight="700" fill="currentColor" opacity=".65">LOCAL DATA — nothing leaves the device</text>
+            <g font-size="12.5" fill="currentColor">
+              <rect x="24" y="332" width="280" height="46" rx="10" fill="currentColor" opacity=".10"/><text x="164" y="352" text-anchor="middle" font-weight="600">IndexedDB</text><text x="164" y="368" text-anchor="middle" opacity=".7" font-size="11">documents · tours · annotations</text>
+              <rect x="314" y="332" width="280" height="46" rx="10" fill="currentColor" opacity=".10"/><text x="454" y="352" text-anchor="middle" font-weight="600">Cache Storage</text><text x="454" y="368" text-anchor="middle" opacity=".7" font-size="11">the offline shell</text>
+              <rect x="604" y="332" width="292" height="46" rx="10" fill="currentColor" opacity=".10"/><text x="750" y="352" text-anchor="middle" font-weight="600">localStorage</text><text x="750" y="368" text-anchor="middle" opacity=".7" font-size="11">preferences only (a few KB)</text>
+            </g>
+
+            <g stroke="currentColor" stroke-opacity=".28" stroke-width="1.5" fill="none">
+              <path d="M460 80 V104"/><path d="M460 104 H129 V140"/><path d="M460 104 H349 V140"/><path d="M460 104 H569 V140"/><path d="M460 104 H790 V140"/>
+              <path d="M460 174 V204"/><path d="M460 204 H109 V234"/><path d="M460 204 H289 V234"/><path d="M460 204 H459 V234"/><path d="M460 204 H619 V234"/><path d="M460 204 H800 V234"/>
+              <path d="M460 280 V306"/><path d="M460 306 H164 V332"/><path d="M460 306 H454 V332"/><path d="M460 306 H750 V332"/>
+            </g>
+          </svg>
+          <figcaption>Pages depend on the shared core, which depends on engines; everything reads and writes local data.</figcaption>
+        </figure>
+
+        <h3>How a page renders a PDF</h3>
+        <ol>
+          <li><code>pdf-engine.js</code> boots the PDF.js worker (warmed before you pick a file) and opens the document.</li>
+          <li><code>viewer.js</code> measures page geometry once, then places every page in the stack as a
+            sized placeholder — layout never reads from the DOM while you scroll.</li>
+          <li><code>renderer.js</code> draws a cheap preview first, then a sharp pass; a page that scrolls
+            away is downgraded to a thumbnail in place.</li>
+          <li><code>annotations.js</code>, <code>search.js</code> and <code>forms.js</code> each own one
+            absolutely-positioned layer over the page box, so they never trigger layout.</li>
+        </ol>
+
+        <h2 id="map">Project map</h2>
+        <p>Where to look when you want to change something.</p>
+        <table>
+          <thead><tr><th>Path</th><th>Responsibility</th><th>Key exports</th></tr></thead>
+          <tbody>
+            <tr><td><code>js/pages/</code></td><td>One module per page — the only place that knows about a specific screen</td><td><code>main()</code> per page</td></tr>
+            <tr><td><code>js/viewer/</code></td><td>PDF engine, renderer, viewer, search, thumbnails, annotations, forms, signatures, toolbar, keyboard</td><td><code>Viewer</code>, <code>openFromUrl</code>, <code>AnnotationManager</code></td></tr>
+            <tr><td><code>js/guidedpath/</code></td><td>Tours: model, coordinates, storage, <code>.lumatour</code> format, studio, player, narration, spotlight, quiz</td><td><code>GuidedPathPlayer</code>, <code>startStudio</code>, <code>buildPackage</code></td></tr>
+            <tr><td><code>js/audio/</code></td><td>WAV codec, <code>OfflineAudioContext</code> graph, sample-domain DSP</td><td><code>encodeWav</code>, <code>reverb</code>, <code>detectBeats</code></td></tr>
+            <tr><td><code>js/tools/</code></td><td>The 65 tool definitions and their implementations</td><td><code>TOOLS</code>, <code>CATEGORIES</code></td></tr>
+            <tr><td><code>js/editor/</code></td><td>Document model, page organiser, overlays, export</td><td><code>DocumentEditor</code></td></tr>
+            <tr><td><code>js/embed/</code></td><td>URL config, <code>postMessage</code> bridge, parent-side API</td><td><code>parseEmbedConfig</code>, <code>EmbedBridge</code>, <code>createLumaBridge</code></td></tr>
+            <tr><td><code>js/storage/</code></td><td>IndexedDB wrapper, library, history, caches</td><td><code>dbGet</code>, <code>saveDocument</code></td></tr>
+            <tr><td><code>js/performance/</code></td><td>Device detection, adaptive rendering, the render queue</td><td><code>TaskQueue</code>, <code>recommendProfile</code></td></tr>
+            <tr><td><code>js/ui/</code></td><td>Icons, primitives (toast, dialog), the join prompt</td><td><code>icon</code>, <code>toast</code>, <code>dialog</code></td></tr>
+            <tr><td><code>js/utils/</code></td><td>DOM, files, URLs, zip, performance marks, security helpers</td><td><code>formatBytes</code>, <code>cleanText</code></td></tr>
+          </tbody>
+        </table>
 
         <h2 id="embedding">Embed endpoint</h2>
         <p><code>embed.html?file=PDF_URL&amp;…</code></p>
@@ -994,6 +1125,53 @@ body.join-gate-open { overflow: hidden; }
           </tbody>
         </table>
         <div class="note warn"><strong>Hiding a download button is not DRM.</strong> Anyone who can read the PDF in a browser can save it. Use server-side authentication for genuinely restricted documents.</div>
+
+        <h2 id="cover">Cover cards and lazy loading</h2>
+        <p><code>poster=1</code> (or its alias <code>lazy=1</code>) turns the embed into a card with an
+          <strong>Open document</strong> button. The PDF is not requested until the reader clicks, which keeps a
+          page with several embeds fast.</p>
+        <div class="codeblock"><button class="copy-code" data-copy>Copy</button><pre>embed.html?file=/report.pdf&amp;poster=1&amp;title=Annual%20report&amp;posterText=38%20pages%20%C2%B7%20updated%20March</pre></div>
+        <p>The card shows the title, an optional subtitle, the number of pages in the selected range and the file
+          size — the last one from a <code>HEAD</code> request, so nothing heavy is downloaded.</p>
+        <table>
+          <thead><tr><th>Event</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td><code>luma:poster</code></td><td>The card is showing — <code>{ title, file }</code></td></tr>
+            <tr><td><code>luma:loadRequested</code></td><td>The reader pressed the button — <code>{ file }</code></td></tr>
+            <tr><td><code>luma:loaded</code></td><td>The document is ready — <code>{ pages, shown, range, … }</code></td></tr>
+          </tbody>
+        </table>
+        <p>You can also load it from the parent with <code>luma.load()</code>.</p>
+
+        <h3>Page ranges</h3>
+        <p><code>pages=3-7</code> or <code>pages=1,4,9-12</code> restricts the embed. Navigation clamps to the
+          range, the counter switches to relative numbers ("2 / 5"), and scrolling past the end snaps back to the
+          edge. Good for previewing a paid document.</p>
+        <div class="note">When a range is active, <code>setPage(2)</code> means <em>the second page of the
+          range</em>, and <code>luma:pageChanged</code> reports both <code>page</code> (absolute) and
+          <code>shownPage</code> (relative).</div>
+
+        <h2 id="branding">Branding</h2>
+        <p>Four parameters make the embed look like your product.</p>
+        <table>
+          <thead><tr><th>Parameter</th><th>Accepted</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td><code>accent</code></td><td>hex colour</td><td>Active buttons, the progress bar, focus rings, highlights</td></tr>
+            <tr><td><code>brand</code></td><td>≤ 40 chars</td><td>Replaces “Luma PDF” in the toolbar</td></tr>
+            <tr><td><code>brandUrl</code></td><td>http(s)</td><td>Makes the brand name a link</td></tr>
+            <tr><td><code>logo</code></td><td>http(s)</td><td>Square image instead of the Luma mark</td></tr>
+            <tr><td><code>watermark</code></td><td>≤ 120 chars</td><td>Text over every page</td></tr>
+            <tr><td><code>watermarkPos</code></td><td><code>diagonal</code> <code>tiled</code> <code>corner</code></td><td>Layout of the mark</td></tr>
+            <tr><td><code>watermarkOpacity</code></td><td>0.05 – 0.6</td><td>How strong it is</td></tr>
+          </tbody>
+        </table>
+        <div class="codeblock"><button class="copy-code" data-copy>Copy</button><pre>embed.html?file=/menu.pdf
+  &amp;accent=%23e11d48
+  &amp;brand=Acme&amp;brandUrl=https://acme.example
+  &amp;logo=https://acme.example/logo.png&amp;hideLogo=1
+  &amp;watermark=Sample&amp;watermarkPos=tiled&amp;watermarkOpacity=0.3</pre></div>
+        <div class="note">Only hex colours and <code>http(s)</code> URLs are accepted. Anything else is dropped
+          before it reaches the DOM or CSS — an embed URL is user input, not code.</div>
 
         <h2 id="recipes">Platform recipes</h2>
         <h3>Blogger</h3>
@@ -1095,6 +1273,55 @@ iframe.contentWindow.postMessage({ type: 'luma:setPage', page: 4 }, 'https://you
   });
 &lt;/script&gt;</pre></div>
         <p>Available methods: <code>open</code>, <code>setPage</code>, <code>setZoom</code>, <code>nextPage</code>, <code>previousPage</code>, <code>search</code>, <code>print</code>, <code>download</code>, <code>toggleSidebar</code>, <code>toggleFullscreen</code>, <code>setTheme</code>, <code>getDocumentInfo</code>, <code>on</code>, <code>off</code>, <code>destroy</code>.</p>
+
+        <h2 id="internals">Viewer internals — <code>window.LumaPDF</code></h2>
+        <p>The viewer page exposes a small, stable surface for debugging and for the GuidedPath studio. It is
+          intentionally read-mostly; use the embed API for integration.</p>
+        <table>
+          <thead><tr><th>Member</th><th>Type</th><th>What it gives you</th></tr></thead>
+          <tbody>
+            <tr><td><code>viewer</code></td><td><code>Viewer</code></td><td>The live viewer instance</td></tr>
+            <tr><td><code>doc</code></td><td>PDF.js document</td><td>Pages, metadata, text content</td></tr>
+            <tr><td><code>annots</code></td><td><code>AnnotationManager</code></td><td>Marks, tools, selection</td></tr>
+            <tr><td><code>search</code></td><td><code>SearchController</code></td><td>Matches, current index</td></tr>
+            <tr><td><code>state</code></td><td>object</td><td>The page's internal state bag</td></tr>
+            <tr><td><code>player</code> · <code>studio</code></td><td>objects</td><td>GuidedPath instances, when active</td></tr>
+          </tbody>
+        </table>
+        <h3>Viewer methods</h3>
+        <table>
+          <thead><tr><th>Call</th><th>Returns</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>goToPage(n, {smooth})</code></td><td>—</td><td>Long jumps are instant, short hops animate</td></tr>
+            <tr><td><code>setZoom(spec, {at})</code></td><td>Promise</td><td><code>'page-width'</code>, <code>'page-fit'</code>, <code>'actual'</code>, or a percent</td></tr>
+            <tr><td><code>setMode(m)</code></td><td>—</td><td><code>vertical</code> <code>single</code> <code>horizontal</code> <code>spread</code> <code>book</code></td></tr>
+            <tr><td><code>rotate(deg)</code></td><td>—</td><td>Re-renders the pages</td></tr>
+            <tr><td><code>setPanMode(on)</code></td><td>—</td><td>Hand tool; does not change the annotation tool</td></tr>
+            <tr><td><code>current</code> · <code>scale</code> · <code>mode</code></td><td>number / string</td><td>Live state</td></tr>
+          </tbody>
+        </table>
+        <h3>Events</h3>
+        <p>Pass <code>onEvent(type, detail)</code> when constructing a viewer:</p>
+        <div class="codeblock"><button class="copy-code" data-copy>Copy</button><pre>ready · modeChanged · zoomChanged · zoomSettled
+rotationChanged · pageChanged · pageRendered · scroll</pre></div>
+
+        <h2 id="data">Data model</h2>
+        <p>One IndexedDB database, <code>luma-pdf</code> (version 2), holds everything. Nothing large is ever put in
+          <code>localStorage</code>.</p>
+        <table>
+          <thead><tr><th>Store</th><th>Key</th><th>Contents</th></tr></thead>
+          <tbody>
+            <tr><td><code>documents</code></td><td><code>id</code></td><td>Saved PDFs (Blob) + name, size, page count, timestamps</td></tr>
+            <tr><td><code>annotations</code></td><td><code>docKey</code></td><td>Marks for one document</td></tr>
+            <tr><td><code>bookmarks</code></td><td><code>docKey</code></td><td>Outline bookmarks</td></tr>
+            <tr><td><code>reading</code></td><td><code>docKey</code></td><td>Last page and scroll position</td></tr>
+            <tr><td><code>tours</code></td><td><code>id</code></td><td>GuidedPath tours with their steps</td></tr>
+            <tr><td><code>tourAssets</code></td><td><code>id</code></td><td>Narration audio and thumbnails</td></tr>
+            <tr><td><code>settings</code></td><td><code>key</code></td><td>Preferences</td></tr>
+          </tbody>
+        </table>
+        <div class="note">Upgrading from v1 is automatic: the new stores are created in
+          <code>onupgradeneeded</code> and existing data is untouched.</div>
 
         <h2 id="deployment">Deployment</h2>
         <p>The project is static. Copy the folder to any host that serves files over HTTPS.</p>
@@ -1268,6 +1495,149 @@ assets/narration/*      one audio file per narrated step</code></pre>
           re-validated, and only <code>http(s)</code> external links survive. No JavaScript from a package is ever
           executed and no external resource is loaded automatically.</p>
 
+        <h2 id="tools">Adding a tool</h2>
+        <p>A tool is a plain object. Add it to <code>js/tools/catalog.js</code> (or
+          <code>js/tools/audio.js</code> for audio) and it appears on the tools page with its own runner.</p>
+        <div class="codeblock"><button class="copy-code" data-copy>Copy</button><pre>{
+  id: 'stamp-date',                 // unique, kebab-case
+  name: 'Stamp date',
+  desc: 'Print today’s date in the corner of every page.',
+  category: 'markup',               // an id from CATEGORIES
+  icon: 'clock',
+  inputs: { files: 'pdf', multiple: false },
+  params: [
+    { key: 'size', label: 'Font size', type: 'number', min: 8, max: 48, default: 12 }
+  ],
+  async run({ files, values, progress }) {
+    progress?.(0.2, 'Reading…');
+    const bytes = new Uint8Array(await files[0].arrayBuffer());
+    // … pdf-lib work …
+    progress?.(1, 'Done');
+    return {
+      blob,                            // the file to download
+      filename: 'stamped.pdf',
+      summary: 'Date stamped on 12 pages.',
+      details: ['12 pages', 'A4 · 12 pt'],
+      preview: { kind: 'pdf' }         // 'pdf' | 'image' | 'text' | 'audio' | 'none'
+    };
+  }
+}</pre></div>
+        <h3>The contract</h3>
+        <table>
+          <thead><tr><th>Field</th><th>Required</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>inputs.files</code></td><td>yes</td><td><code>pdf</code>, <code>image</code>, <code>text</code> or <code>audio</code></td></tr>
+            <tr><td><code>inputs.multiple</code></td><td>no</td><td>Accept several files (merge, join, crossfade)</td></tr>
+            <tr><td><code>params[]</code></td><td>no</td><td><code>bool</code>, <code>enum</code>, <code>int</code>, <code>number</code>, <code>text</code>, <code>password</code></td></tr>
+            <tr><td><code>run()</code></td><td>yes</td><td>Returns <code>{ blob, filename, summary, details, preview }</code></td></tr>
+          </tbody>
+        </table>
+        <div class="note">Defaults are filled in before <code>run()</code> is called, so a missing control can
+          never produce <code>NaN</code>. Keep tools stateless — they run in parallel on the same page.</div>
+
+        <h2 id="theming">Theming tokens</h2>
+        <p>Everything visual comes from <code>css/tokens.css</code>. Change a token and every surface follows.</p>
+        <table>
+          <thead><tr><th>Group</th><th>Tokens</th><th>Used for</th></tr></thead>
+          <tbody>
+            <tr><td>Colour</td><td><code>--bg</code> <code>--bg-elevated</code> <code>--bg-sunken</code> <code>--text</code> <code>--text-muted</code> <code>--surface-border</code></td><td>Surfaces, text and hairlines</td></tr>
+            <tr><td>Brand</td><td><code>--brand-500</code> <code>--brand-600</code> <code>--accent-text</code> <code>--accent-soft</code></td><td>Buttons, links, active states</td></tr>
+            <tr><td>Workspace</td><td><code>--workspace</code> <code>--page-shadow</code></td><td>The area behind pages</td></tr>
+            <tr><td>Type</td><td><code>--font-sans</code> <code>--font-mono</code> <code>--fs-2xs</code> … <code>--fs-3xl</code></td><td>Text scale</td></tr>
+            <tr><td>Space</td><td><code>--sp-1</code> … <code>--sp-16</code></td><td>A 4 px rhythm</td></tr>
+            <tr><td>Radius</td><td><code>--r-sm</code> <code>--r-md</code> <code>--r-lg</code> <code>--r-pill</code></td><td>Corners</td></tr>
+            <tr><td>Motion</td><td><code>--dur-2</code> <code>--dur-3</code> <code>--ease-out</code></td><td>Transitions, all disabled under reduced motion</td></tr>
+          </tbody>
+        </table>
+        <h3>Adding a theme</h3>
+        <div class="codeblock"><button class="copy-code" data-copy>Copy</button><pre>/* css/themes.css */
+:root[data-theme="forest"] {
+  --bg: #0f1712;
+  --bg-elevated: #16211a;
+  --text: #e8f1ea;
+  --brand-500: #3fa86a;
+  --brand-600: #2f8a54;
+}</pre></div>
+        <p>Then add <code>forest</code> to the theme switch in <code>js/theme.js</code>. The reader-facing page
+          backgrounds (<code>data-readbg</code>) are separate: <code>light</code>, <code>dark</code>,
+          <code>sepia</code>, <code>slate</code>, <code>paper</code>.</p>
+
+        <h2 id="keys">Keyboard map</h2>
+        <table>
+          <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr><td><code>←</code> <code>→</code> <code>↑</code> <code>↓</code> <code>PageUp</code> <code>PageDown</code></td><td>Navigate pages</td></tr>
+            <tr><td><code>Home</code> / <code>End</code></td><td>First / last page</td></tr>
+            <tr><td><code>Ctrl/Cmd</code> + wheel, pinch</td><td>Zoom around the pointer</td></tr>
+            <tr><td>Double-click</td><td>Zoom in / back to fit width</td></tr>
+            <tr><td><code>Ctrl/Cmd + F</code></td><td>Search</td></tr>
+            <tr><td><code>Ctrl/Cmd + P</code> / <code>S</code></td><td>Print / download</td></tr>
+            <tr><td><code>Ctrl/Cmd</code> <code>+</code> <code>-</code> <code>0</code></td><td>Zoom in / out / fit width</td></tr>
+            <tr><td><code>Ctrl/Cmd + B</code></td><td>Sidebar</td></tr>
+            <tr><td><code>F</code> <code>R</code> <code>Z</code> <code>H</code></td><td>Fullscreen · rotate · distraction-free · hand tool</td></tr>
+            <tr><td><code>V S U K P M E T N B O A L G I</code></td><td>Annotation tools</td></tr>
+            <tr><td><code>Ctrl/Cmd + D</code> / <code>Del</code></td><td>Duplicate / delete the selected mark</td></tr>
+            <tr><td><code>Esc</code></td><td>Close dialog, search, presentation or fullscreen</td></tr>
+          </tbody>
+        </table>
+        <p>Shortcuts are ignored while typing in a field and can be switched off in Settings.</p>
+
+        <h2 id="troubleshoot">Troubleshooting</h2>
+        <details class="faq">
+          <summary>The PDF will not load in my embed</summary>
+          <p>Almost always CORS. Open DevTools → Network and look at the request for the PDF: if it is blocked,
+            the server must send <code>Access-Control-Allow-Origin</code>. A browser cannot bypass that, and Luma
+            ships no proxy on purpose. See <a href="#cors">CORS &amp; remote PDFs</a>.</p>
+        </details>
+        <details class="faq">
+          <summary>My custom <code>brand</code> does not appear</summary>
+          <p>Check <code>hideLogo</code> — the brand is drawn even with the logo hidden, but not when the toolbar
+            itself is off (<code>toolbar=0</code>). Also make sure <code>brand</code> is URL-encoded.</p>
+        </details>
+        <details class="faq">
+          <summary><code>setPage(4)</code> does nothing</summary>
+          <p>If the embed uses <code>pages=…</code>, page numbers are <em>relative to the range</em>. Use
+            <code>getState()</code> to see <code>shownTotal</code> and the absolute <code>range</code>.</p>
+        </details>
+        <details class="faq">
+          <summary>A tool fails on a large file</summary>
+          <p>Tools run in the tab, so the limit is the browser's memory. Close other tabs, and prefer
+            <em>Split</em> + per-part processing over a single enormous file. On a 3 GB phone keep files under
+            roughly 150 MB.</p>
+        </details>
+        <details class="faq">
+          <summary>Annotations disappeared</summary>
+          <p>Marks are stored per document key in IndexedDB. Clearing site data removes them — export first
+            (the viewer's <em>Export</em> action writes them into a real PDF). Private windows discard everything
+            when they close.</p>
+        </details>
+        <details class="faq">
+          <summary>OCR does nothing</summary>
+          <p>The OCR engine is fetched on first use. Offline, it cannot download. Handwriting and very low-contrast
+            scans are also beyond it; the tool reports how many pages it could not read instead of pretending.</p>
+        </details>
+        <details class="faq">
+          <summary>The service worker serves an old build</summary>
+          <p>That is the cache doing its job. A new build shows a “Reload to update” toast; you can also clear the
+            site data or run <code>navigator.serviceWorker.getRegistrations()</code> in the console.</p>
+        </details>
+
+        <h2 id="changelog">Release highlights</h2>
+        <table>
+          <thead><tr><th>Version</th><th>What changed</th></tr></thead>
+          <tbody>
+            <tr><td><strong>1.12</strong></td><td>Docs rebuilt, header and touch targets fixed on every screen, long page jumps made instant</td></tr>
+            <tr><td><strong>1.11</strong></td><td>Embed: cover cards, page ranges, branding, watermark control, responsive height, API v2</td></tr>
+            <tr><td><strong>1.10</strong></td><td>Smart loading: thumbnails with page numbers while scrolling, focus on the current page</td></tr>
+            <tr><td><strong>1.9</strong></td><td>Fixed pages going blank (shimmer painted over the canvas), stronger PWA, Telegram welcome</td></tr>
+            <tr><td><strong>1.8</strong></td><td>Contact page, community links, global error guard, damaged-PDF handling</td></tr>
+            <tr><td><strong>1.7</strong></td><td>GuidedPath: record, edit and play narrated tours; <code>.lumatour</code> packages</td></tr>
+            <tr><td><strong>1.6</strong></td><td>26 audio tools on the Web Audio API</td></tr>
+            <tr><td><strong>1.0</strong></td><td>Viewer, 39 PDF tools, editor, embed, library, PWA</td></tr>
+          </tbody>
+        </table>
+        <p>Full detail lives in <a href="CHANGELOG.md">CHANGELOG.md</a>.</p>
+
         <h2 id="limits">Limitations</h2>
         <ul>
           <li><strong>Encrypted PDFs</strong> can be read with a password, but the editing tools refuse them.</li>
@@ -1288,6 +1658,6 @@ assets/narration/*      one audio file per narrated step</code></pre>
 <footer data-shell="footer"></footer>
 <div class="toast-host" aria-live="polite"></div>
 
-<script type="module" src="js/pages/docs.js?v=1.11.0"></script>
+<script type="module" src="js/pages/docs.js?v=1.12.0"></script>
 </body>
 </html>
